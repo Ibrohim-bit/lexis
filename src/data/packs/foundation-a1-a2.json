@@ -1,0 +1,185 @@
+{
+  "id": "a1-a2",
+  "order": 2,
+  "badge": "A1–A2",
+  "title": {
+    "en": "A1–A2 Foundation",
+    "ru": "A1–A2 Базовый"
+  },
+  "subtitle": {
+    "en": "Everyday study & communication verbs and adjectives",
+    "ru": "Базовые глаголы и прилагательные для уверенной речи"
+  },
+  "wordLevels": [
+    { "word": "prepare", "level": "A1" },
+    { "word": "improve", "level": "A2" },
+    { "word": "depend on", "level": "A2" },
+    { "word": "borrow", "level": "A2" },
+    { "word": "explain", "level": "A1" },
+    { "word": "suggest", "level": "A2" },
+    { "word": "reliable", "level": "A2" },
+    { "word": "waste", "level": "A2" },
+    { "word": "afford", "level": "A2" },
+    { "word": "look forward to", "level": "A2" }
+  ],
+  "lesson": {
+    "topic": "Smart Study Habits",
+    "step1_passage": "Many students want to prepare well for their first international exam, so they look for simple habits that improve daily study results. Success does not only depend on expensive textbooks. Learners can borrow graded readers from a local library, ask teachers to explain confusing grammar points, and exchange notes with classmates. Experienced tutors often suggest reading short news articles every morning because reliable sources teach natural sentence patterns. At the same time, students should avoid habits that waste valuable energy, such as checking social media every five minutes. Even people who cannot afford private lessons can make steady progress through free podcasts and consistent practice. With a calm routine, learners begin to look forward to their evening reading instead of feeling stressed.",
+    "step1_matching": [
+      { "target_word": "prepare", "definition": "To get ready for an event, test, or task in advance" },
+      { "target_word": "improve", "definition": "To become better or make something better" },
+      { "target_word": "depend on", "definition": "To need or be decided by something else" },
+      { "target_word": "borrow", "definition": "To take and use something that belongs to someone else temporarily" },
+      { "target_word": "explain", "definition": "To make an idea or rule clear by describing it simply" },
+      { "target_word": "suggest", "definition": "To offer an idea or plan for someone to consider" },
+      { "target_word": "reliable", "definition": "Consistent, accurate, and easy to trust" },
+      { "target_word": "waste", "definition": "To use time, money, or energy carelessly without good result" },
+      { "target_word": "afford", "definition": "To have enough money or time to pay for something" },
+      { "target_word": "look forward to", "definition": "To feel happy and excited about something that will happen" }
+    ],
+    "step2_collocations": [
+      {
+        "word": "prepare",
+        "chunk": "prepare well for an exam",
+        "preposition": "for",
+        "translations": {
+          "ru": "хорошо подготовиться к экзамену",
+          "en": "get ready thoroughly before a test",
+          "uk": "добре підготуватися до іспиту",
+          "es": "prepararse bien para un examen",
+          "de": "sich gut auf eine Prüfung vorbereiten",
+          "tr": "sınava iyi hazırlanmak"
+        }
+      },
+      {
+        "word": "improve",
+        "chunk": "improve study results",
+        "preposition": "—",
+        "translations": {
+          "ru": "улучшить результаты учёбы",
+          "en": "raise learning outcomes",
+          "uk": "покращити результати навчання",
+          "es": "mejorar los resultados de estudio",
+          "de": "Lernergebnisse verbessern",
+          "tr": "çalışma sonuçlarını iyileştirmek"
+        }
+      },
+      {
+        "word": "depend on",
+        "chunk": "depend on textbooks",
+        "preposition": "on",
+        "translations": {
+          "ru": "зависеть от учебников",
+          "en": "rely only on printed books",
+          "uk": "залежати від підручників",
+          "es": "depender de los libros",
+          "de": "von Lehrbüchern abhängen",
+          "tr": "ders kitaplarına bağlı olmak"
+        }
+      },
+      {
+        "word": "borrow",
+        "chunk": "borrow books from a library",
+        "preposition": "from",
+        "translations": {
+          "ru": "брать книги в библиотеке",
+          "en": "check out books temporarily",
+          "uk": "брати книги з бібліотеки",
+          "es": "pedir libros prestados de una biblioteca",
+          "de": "Bücher aus einer Bibliothek ausleihen",
+          "tr": "kütüphaneden kitap ödünç almak"
+        }
+      },
+      {
+        "word": "explain",
+        "chunk": "explain confusing grammar",
+        "preposition": "—",
+        "translations": {
+          "ru": "объяснить сложную грамматику",
+          "en": "make tricky rules clear",
+          "uk": "пояснити складну граматику",
+          "es": "explicar gramática confusa",
+          "de": "schwierige Grammatik erklären",
+          "tr": "kafa karıştıran dilbilgisini açıklamak"
+        }
+      },
+      {
+        "word": "suggest",
+        "chunk": "suggest reading every morning",
+        "preposition": "—",
+        "translations": {
+          "ru": "предложить читать каждое утро",
+          "en": "recommend morning reading (+ -ing)",
+          "uk": "запропонувати читати щоранку",
+          "es": "sugerir leer cada mañana",
+          "de": "morgendliches Lesen vorschlagen",
+          "tr": "her sabah okumayı önermek"
+        }
+      },
+      {
+        "word": "reliable",
+        "chunk": "a reliable source of news",
+        "preposition": "of",
+        "translations": {
+          "ru": "надёжный источник новостей",
+          "en": "a trustworthy news outlet",
+          "uk": "надійне джерело новин",
+          "es": "una fuente fiable de noticias",
+          "de": "eine verlässliche Nachrichtenquelle",
+          "tr": "güvenilir bir haber kaynağı"
+        }
+      },
+      {
+        "word": "waste",
+        "chunk": "waste valuable energy on",
+        "preposition": "on",
+        "translations": {
+          "ru": "тратить ценную энергию впустую",
+          "en": "spend effort on useless tasks",
+          "uk": "марнувати цінну енергію на",
+          "es": "desperdiciar energía valiosa en",
+          "de": "wertvolle Energie verschwenden mit",
+          "tr": "değerli enerjiyi boşa harcamak"
+        }
+      },
+      {
+        "word": "afford",
+        "chunk": "afford private lessons",
+        "preposition": "—",
+        "translations": {
+          "ru": "позволить себе частные уроки",
+          "en": "have enough money for tutoring",
+          "uk": "дозволити собі приватні уроки",
+          "es": "permitirse clases particulares",
+          "de": "sich Privatunterricht leisten können",
+          "tr": "özel derslere gücü yetmek"
+        }
+      },
+      {
+        "word": "look forward to",
+        "chunk": "look forward to evening reading",
+        "preposition": "to",
+        "translations": {
+          "ru": "с нетерпением ждать вечернего чтения",
+          "en": "feel excited about reading later",
+          "uk": "з нетерпінням чекати вечірнього читання",
+          "es": "esperar con ilusión la lectura",
+          "de": "sich auf das Lesen am Abend freuen",
+          "tr": "akşam okumayı dört gözle beklemek"
+        }
+      }
+    ],
+    "step3_quiz": [
+      { "id": 1, "sentence_before": "Give yourself two months to ", "sentence_after": " properly for the speaking test.", "accepted_answers": ["prepare"] },
+      { "id": 2, "sentence_before": "Listening to short dialogues every day will ", "sentence_after": " your pronunciation.", "accepted_answers": ["improve"] },
+      { "id": 3, "sentence_before": "Your final grade will ", "sentence_after": " both homework and class participation.", "accepted_answers": ["depend on"] },
+      { "id": 4, "sentence_before": "May I ", "sentence_after": " your dictionary for ten minutes?", "accepted_answers": ["borrow"] },
+      { "id": 5, "sentence_before": "Could you ", "sentence_after": " why we use \"to\" after that verb?", "accepted_answers": ["explain"] },
+      { "id": 6, "sentence_before": "Doctors ", "sentence_after": " walking outside for at least twenty minutes a day.", "accepted_answers": ["suggest"] },
+      { "id": 7, "sentence_before": "Always check facts using a ", "sentence_after": " academic dictionary.", "accepted_answers": ["reliable"] },
+      { "id": 8, "sentence_before": "Do not ", "sentence_after": " hours memorizing isolated words without context.", "accepted_answers": ["waste"] },
+      { "id": 9, "sentence_before": "Many students share apartments because they cannot ", "sentence_after": " living alone.", "accepted_answers": ["afford"] },
+      { "id": 10, "sentence_before": "After a busy week, I really ", "sentence_after": " a quiet Sunday morning.", "accepted_answers": ["look forward to"] }
+    ]
+  }
+}

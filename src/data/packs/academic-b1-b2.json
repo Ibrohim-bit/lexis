@@ -1,0 +1,185 @@
+{
+  "id": "b1-b2",
+  "order": 3,
+  "badge": "B1–B2",
+  "title": {
+    "en": "B1–B2 Academic Bridge",
+    "ru": "B1–B2 Академический"
+  },
+  "subtitle": {
+    "en": "Core IELTS Reading & Writing Task 2 vocabulary",
+    "ru": "Ключевая лексика для IELTS Reading и Writing Task 2"
+  },
+  "wordLevels": [
+    { "word": "essential", "level": "B1" },
+    { "word": "adapt to", "level": "B2" },
+    { "word": "significant", "level": "B2" },
+    { "word": "impact on", "level": "B2" },
+    { "word": "decline", "level": "B2" },
+    { "word": "consequence", "level": "B2" },
+    { "word": "encourage", "level": "B1" },
+    { "word": "contribute to", "level": "B2" },
+    { "word": "maintain", "level": "B2" },
+    { "word": "overcome", "level": "B2" }
+  ],
+  "lesson": {
+    "topic": "Digital Literacy & Modern Campuses",
+    "step1_passage": "Modern universities understand that digital literacy has become essential for graduates entering competitive workplaces. As industries automate routine work, young professionals must adapt to rapidly changing tools rather than relying on static skills. Recent surveys highlight a significant shift in employer expectations, noting that remote collaboration has a direct impact on team productivity. Meanwhile, traditional lecture attendance has seen a steady decline in several regions. One clear consequence of this trend is that colleges now redesign courses around interactive projects instead of passive note-taking. Forward-looking faculties actively encourage students to contribute to open-source communities and peer research groups. By combining flexible online modules with mentored workshops, educators hope to maintain high academic standards while helping learners overcome the isolation often linked to distance study.",
+    "step1_matching": [
+      { "target_word": "essential", "definition": "Absolutely necessary and fundamental" },
+      { "target_word": "adapt to", "definition": "To adjust to new conditions or tools effectively" },
+      { "target_word": "significant", "definition": "Sufficiently great or important to be worthy of attention" },
+      { "target_word": "impact on", "definition": "A strong effect or influence upon someone or something" },
+      { "target_word": "decline", "definition": "A gradual and continuous decrease in number or quality" },
+      { "target_word": "consequence", "definition": "A result or effect of an action or condition" },
+      { "target_word": "encourage", "definition": "To give someone confidence or motivate them to act" },
+      { "target_word": "contribute to", "definition": "To play a part in causing or advancing something" },
+      { "target_word": "maintain", "definition": "To keep something at the same level, quality, or condition" },
+      { "target_word": "overcome", "definition": "To succeed in controlling or solving a difficult problem" }
+    ],
+    "step2_collocations": [
+      {
+        "word": "essential",
+        "chunk": "essential for graduates",
+        "preposition": "for",
+        "translations": {
+          "ru": "необходимый для выпускников",
+          "en": "vital for university leavers",
+          "uk": "необхідний для випускників",
+          "es": "esencial para los graduados",
+          "de": "unverzichtbar für Absolventen",
+          "tr": "mezunlar için temel gereksinim"
+        }
+      },
+      {
+        "word": "adapt to",
+        "chunk": "adapt to changing tools",
+        "preposition": "to",
+        "translations": {
+          "ru": "приспособиться к новым инструментам",
+          "en": "adjust to evolving software",
+          "uk": "пристосуватися до нових інструментів",
+          "es": "adaptarse a herramientas cambiantes",
+          "de": "sich an neue Werkzeuge anpassen",
+          "tr": "değişen araçlara uyum sağlamak"
+        }
+      },
+      {
+        "word": "significant",
+        "chunk": "a significant shift in expectations",
+        "preposition": "in",
+        "translations": {
+          "ru": "существенный сдвиг в ожиданиях",
+          "en": "a notable change in standards",
+          "uk": "істотний зсув в очікуваннях",
+          "es": "un cambio significativo en expectativas",
+          "de": "eine deutliche Verschiebung der Erwartungen",
+          "tr": "beklentilerde önemli bir değişim"
+        }
+      },
+      {
+        "word": "impact on",
+        "chunk": "a direct impact on productivity",
+        "preposition": "on",
+        "translations": {
+          "ru": "прямое влияние на продуктивность",
+          "en": "clear effect on output",
+          "uk": "прямий вплив на продуктивність",
+          "es": "un impacto directo en la productividad",
+          "de": "ein direkter Einfluss auf Produktivität",
+          "tr": "verimlilik üzerinde doğrudan etki"
+        }
+      },
+      {
+        "word": "decline",
+        "chunk": "a steady decline in attendance",
+        "preposition": "in",
+        "translations": {
+          "ru": "устойчивое снижение посещаемости",
+          "en": "a gradual drop in presence",
+          "uk": "постійне зниження відвідуваності",
+          "es": "un descenso constante en la asistencia",
+          "de": "ein stetiger Rückgang der Teilnahme",
+          "tr": "katılımda istikrarlı bir düşüş"
+        }
+      },
+      {
+        "word": "consequence",
+        "chunk": "a clear consequence of this trend",
+        "preposition": "of",
+        "translations": {
+          "ru": "очевидное следствие этой тенденции",
+          "en": "an outcome resulting from a pattern",
+          "uk": "очевидний наслідок цієї тенденції",
+          "es": "una consecuencia clara de esta tendencia",
+          "de": "eine klare Folge dieses Trends",
+          "tr": "bu eğilimin açık bir sonucu"
+        }
+      },
+      {
+        "word": "encourage",
+        "chunk": "encourage students to collaborate",
+        "preposition": "to",
+        "translations": {
+          "ru": "побуждать студентов к сотрудничеству",
+          "en": "motivate learners to work together",
+          "uk": "заохочувати студентів до співпраці",
+          "es": "animar a los estudiantes a colaborar",
+          "de": "Studierende zur Zusammenarbeit ermutigen",
+          "tr": "öğrencileri iş birliğine teşvik etmek"
+        }
+      },
+      {
+        "word": "contribute to",
+        "chunk": "contribute to open-source communities",
+        "preposition": "to",
+        "translations": {
+          "ru": "вносить вклад в open-source сообщества",
+          "en": "add value to shared projects",
+          "uk": "робити внесок у відкриті спільноти",
+          "es": "contribuir a comunidades abiertas",
+          "de": "zu Open-Source-Communities beitragen",
+          "tr": "açık kaynak topluluklarına katkıda bulunmak"
+        }
+      },
+      {
+        "word": "maintain",
+        "chunk": "maintain high academic standards",
+        "preposition": "—",
+        "translations": {
+          "ru": "поддерживать высокие стандарты",
+          "en": "preserve quality consistently",
+          "uk": "підтримувати високі стандарти",
+          "es": "mantener altos estándares académicos",
+          "de": "hohe Standards aufrechterhalten",
+          "tr": "yüksek akademik standartları korumak"
+        }
+      },
+      {
+        "word": "overcome",
+        "chunk": "overcome isolation in study",
+        "preposition": "in",
+        "translations": {
+          "ru": "преодолеть изоляцию в обучении",
+          "en": "get past loneliness while learning",
+          "uk": "подолати ізоляцію в навчанні",
+          "es": "superar el aislamiento al estudiar",
+          "de": "Isolation beim Lernen überwinden",
+          "tr": "çalışmadaki yalnızlığı aşmak"
+        }
+      }
+    ],
+    "step3_quiz": [
+      { "id": 1, "sentence_before": "Time management is ", "sentence_after": " for balancing coursework and part-time jobs.", "accepted_answers": ["essential"] },
+      { "id": 2, "sentence_before": "Smaller firms often ", "sentence_after": " market shocks faster than large corporations.", "accepted_answers": ["adapt to"] },
+      { "id": 3, "sentence_before": "Researchers observed a ", "sentence_after": " improvement in recall after spaced repetition.", "accepted_answers": ["significant"] },
+      { "id": 4, "sentence_before": "Sleep deprivation has a measurable ", "sentence_after": " memory consolidation.", "accepted_answers": ["impact on"] },
+      { "id": 5, "sentence_before": "Libraries reported a sharp ", "sentence_after": " in printed newspaper subscriptions.", "accepted_answers": ["decline"] },
+      { "id": 6, "sentence_before": "Soil erosion is a direct ", "sentence_after": " of unregulated logging.", "accepted_answers": ["consequence"] },
+      { "id": 7, "sentence_before": "Mentors ", "sentence_after": " beginners to speak early without fearing mistakes.", "accepted_answers": ["encourage", "encourages"] },
+      { "id": 8, "sentence_before": "Volunteering abroad can ", "sentence_after": " greater cultural empathy.", "accepted_answers": ["contribute to"] },
+      { "id": 9, "sentence_before": "Regular backups help teams ", "sentence_after": " reliable data security.", "accepted_answers": ["maintain"] },
+      { "id": 10, "sentence_before": "Peer study groups helped him ", "sentence_after": " anxiety before final exams.", "accepted_answers": ["overcome"] }
+    ]
+  }
+}

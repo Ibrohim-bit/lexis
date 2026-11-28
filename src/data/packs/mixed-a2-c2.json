@@ -1,0 +1,185 @@
+{
+  "id": "mixed-a1-c2",
+  "order": 1,
+  "badge": "A1 → C2 Mix",
+  "title": {
+    "en": "Mixed Levels (A2–C2)",
+    "ru": "Микс уровней (A2–C2)"
+  },
+  "subtitle": {
+    "en": "10 balanced words from everyday A2 up to IELTS C1/C2",
+    "ru": "Десятка слов разных уровней: от базового A2 до академического C1/C2"
+  },
+  "wordLevels": [
+    { "word": "improve", "level": "A2" },
+    { "word": "depend on", "level": "A2" },
+    { "word": "essential", "level": "B1" },
+    { "word": "adapt to", "level": "B2" },
+    { "word": "significant", "level": "B2" },
+    { "word": "contribute to", "level": "B2" },
+    { "word": "overcome", "level": "B2" },
+    { "word": "mitigate", "level": "C1" },
+    { "word": "viable", "level": "C1" },
+    { "word": "imperative", "level": "C2" }
+  ],
+  "lesson": {
+    "topic": "Community Libraries in the Digital Era",
+    "step1_passage": "Public libraries continue to improve community access to knowledge, even in cities where residents increasingly depend on smartphones for quick facts. Quiet study spaces remain essential for students who cannot work productively at home, yet institutions must still adapt to changing reader habits. Over the past decade, a significant expansion in digital lending has allowed local branches to contribute to lifelong education far beyond physical bookshelves. Many centres also run free language clubs that help newcomers overcome social barriers. To mitigate budget pressures, city councils have tested viable partnerships with nearby schools and cultural charities. Protecting these shared spaces is an imperative for civic life, ensuring that trustworthy information stays open to everyone regardless of income.",
+    "step1_matching": [
+      { "target_word": "improve", "definition": "To make something better in quality or effectiveness" },
+      { "target_word": "depend on", "definition": "To rely on or need someone or something for support" },
+      { "target_word": "essential", "definition": "Completely necessary; extremely important" },
+      { "target_word": "adapt to", "definition": "To change your behaviour or methods to suit a new situation" },
+      { "target_word": "significant", "definition": "Large or noticeable enough to have an effect or be important" },
+      { "target_word": "contribute to", "definition": "To help bring about a result alongside other factors" },
+      { "target_word": "overcome", "definition": "To successfully deal with or defeat a difficulty" },
+      { "target_word": "mitigate", "definition": "To make something less harmful, severe, or painful" },
+      { "target_word": "viable", "definition": "Practical and capable of working successfully" },
+      { "target_word": "imperative", "definition": "An urgent and vital necessity" }
+    ],
+    "step2_collocations": [
+      {
+        "word": "improve",
+        "chunk": "improve access to knowledge",
+        "preposition": "to",
+        "translations": {
+          "ru": "улучшить доступ к знаниям",
+          "en": "make knowledge easier to reach",
+          "uk": "покращити доступ до знань",
+          "es": "mejorar el acceso al conocimiento",
+          "de": "den Zugang zu Wissen verbessern",
+          "tr": "bilgiye erişimi iyileştirmek"
+        }
+      },
+      {
+        "word": "depend on",
+        "chunk": "depend on smartphones for facts",
+        "preposition": "on",
+        "translations": {
+          "ru": "зависеть от / полагаться на смартфоны",
+          "en": "rely on smartphones for information",
+          "uk": "покладатися на смартфони",
+          "es": "depender de los teléfonos",
+          "de": "auf Smartphones angewiesen sein",
+          "tr": "akıllı telefonlara bel bağlamak"
+        }
+      },
+      {
+        "word": "essential",
+        "chunk": "essential for students",
+        "preposition": "for",
+        "translations": {
+          "ru": "необходимый для студентов",
+          "en": "vital and indispensable for learners",
+          "uk": "необхідний для студентів",
+          "es": "esencial para los estudiantes",
+          "de": "unverzichtbar für Studierende",
+          "tr": "öğrenciler için vazgeçilmez"
+        }
+      },
+      {
+        "word": "adapt to",
+        "chunk": "adapt to changing habits",
+        "preposition": "to",
+        "translations": {
+          "ru": "адаптироваться к меняющимся привычкам",
+          "en": "adjust smoothly to new behaviours",
+          "uk": "адаптуватися до нових звичок",
+          "es": "adaptarse a los nuevos hábitos",
+          "de": "sich veränderten Gewohnheiten anpassen",
+          "tr": "değişen alışkanlıklara uyum sağlamak"
+        }
+      },
+      {
+        "word": "significant",
+        "chunk": "a significant expansion in",
+        "preposition": "in",
+        "translations": {
+          "ru": "значительное расширение в (сфере)",
+          "en": "a meaningful growth in volume",
+          "uk": "значне розширення у (сфері)",
+          "es": "una expansión significativa en",
+          "de": "eine deutliche Ausweitung bei",
+          "tr": "alanda önemli bir genişleme"
+        }
+      },
+      {
+        "word": "contribute to",
+        "chunk": "contribute to lifelong education",
+        "preposition": "to",
+        "translations": {
+          "ru": "вносить вклад в непрерывное обучение",
+          "en": "help support continuous learning",
+          "uk": "сприяти навчанню впродовж життя",
+          "es": "contribuir a la educación continua",
+          "de": "zu lebenslangem Lernen beitragen",
+          "tr": "yaşam boyu eğitime katkıda bulunmak"
+        }
+      },
+      {
+        "word": "overcome",
+        "chunk": "overcome social barriers",
+        "preposition": "—",
+        "translations": {
+          "ru": "преодолеть социальные барьеры",
+          "en": "break past obstacles in society",
+          "uk": "подолати соціальні бар’єри",
+          "es": "superar las barreras sociales",
+          "de": "soziale Hürden überwinden",
+          "tr": "sosyal engelleri aşmak"
+        }
+      },
+      {
+        "word": "mitigate",
+        "chunk": "mitigate budget pressures",
+        "preposition": "—",
+        "translations": {
+          "ru": "смягчить нагрузку на бюджет",
+          "en": "reduce financial strain",
+          "uk": "пом’якшити тиск на бюджет",
+          "es": "mitigar la presión presupuestaria",
+          "de": "finanziellen Druck abmildern",
+          "tr": "bütçe baskısını hafifletmek"
+        }
+      },
+      {
+        "word": "viable",
+        "chunk": "viable partnerships with schools",
+        "preposition": "with",
+        "translations": {
+          "ru": "жизнеспособное партнёрство со школами",
+          "en": "workable cooperation with schools",
+          "uk": "життєздатне партнерство зі школами",
+          "es": "alianzas viables con escuelas",
+          "de": "tragfähige Partnerschaften mit Schulen",
+          "tr": "okullarla uygulanabilir ortaklıklar"
+        }
+      },
+      {
+        "word": "imperative",
+        "chunk": "an imperative for civic life",
+        "preposition": "for",
+        "translations": {
+          "ru": "насущная необходимость для общества",
+          "en": "an urgent priority for community life",
+          "uk": "нагальна потреба для громади",
+          "es": "un imperativo para la vida cívica",
+          "de": "ein Gebot für das Gemeinwesen",
+          "tr": "toplum yaşamı için acil bir gereklilik"
+        }
+      }
+    ],
+    "step3_quiz": [
+      { "id": 1, "sentence_before": "Daily reading practice will steadily ", "sentence_after": " your comprehension speed.", "accepted_answers": ["improve", "improves"] },
+      { "id": 2, "sentence_before": "Rural clinics often ", "sentence_after": " solar batteries when the main grid fails.", "accepted_answers": ["depend on", "depends on"] },
+      { "id": 3, "sentence_before": "Clear headings are ", "sentence_after": " for readers scanning a dense report.", "accepted_answers": ["essential"] },
+      { "id": 4, "sentence_before": "New employees usually take a few weeks to ", "sentence_after": " the company workflow.", "accepted_answers": ["adapt to"] },
+      { "id": 5, "sentence_before": "The study revealed a ", "sentence_after": " drop in air pollution after tram lines opened.", "accepted_answers": ["significant"] },
+      { "id": 6, "sentence_before": "Small daily habits ", "sentence_after": " long-term fluency far more than rare cramming.", "accepted_answers": ["contribute to", "contributes to"] },
+      { "id": 7, "sentence_before": "Targeted mentoring helped the cohort ", "sentence_after": " early technical setbacks.", "accepted_answers": ["overcome"] },
+      { "id": 8, "sentence_before": "Flood barriers were built to ", "sentence_after": " damage during seasonal storms.", "accepted_answers": ["mitigate"] },
+      { "id": 9, "sentence_before": "High-speed rail became a ", "sentence_after": " option for short domestic journeys.", "accepted_answers": ["viable"] },
+      { "id": 10, "sentence_before": "Protecting clean drinking water is a moral ", "sentence_after": " for every municipality.", "accepted_answers": ["imperative"] }
+    ]
+  }
+}

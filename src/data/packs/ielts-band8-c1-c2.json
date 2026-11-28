@@ -1,0 +1,185 @@
+{
+  "id": "c1-c2",
+  "order": 4,
+  "badge": "C1–C2",
+  "title": {
+    "en": "C1–C2 IELTS Band 8+",
+    "ru": "C1–C2 IELTS Band 8+"
+  },
+  "subtitle": {
+    "en": "High-precision academic verbs, nouns, and prepositions",
+    "ru": "Продвинутая академическая лексика для высоких баллов IELTS"
+  },
+  "wordLevels": [
+    { "word": "rapid depletion of", "level": "C1" },
+    { "word": "transition to", "level": "C1" },
+    { "word": "insensible to", "level": "C2" },
+    { "word": "curb", "level": "C1" },
+    { "word": "imperative", "level": "C1" },
+    { "word": "mitigate", "level": "C1" },
+    { "word": "adverse", "level": "C1" },
+    { "word": "subsidize", "level": "C2" },
+    { "word": "viable", "level": "C1" },
+    { "word": "deterioration", "level": "C1" }
+  ],
+  "lesson": {
+    "topic": "Urban Sustainability & Fiscal Policy",
+    "step1_passage": "Rapid global industrialisation has accelerated the rapid depletion of natural resources, leaving municipal authorities with an urgent mandate to transition to sustainable models of urban planning. While earlier policymakers appeared largely insensible to long-term ecological risks, contemporary planners recognise that efforts to curb carbon emissions represent an imperative for metropolitan survival. To mitigate the adverse effects of unchecked expansion, governments must subsidize clean energy infrastructure and promote viable alternatives to private vehicular transit. Without decisive fiscal interventions, the ongoing deterioration of urban air quality will threaten public health and render high-density cities increasingly unlivable. Hence, coordinated policies linking green zoning with strict industrial standards remain the most credible path forward.",
+    "step1_matching": [
+      { "target_word": "rapid depletion of", "definition": "The quick reduction or exhaustion of available supplies or resources" },
+      { "target_word": "transition to", "definition": "To shift gradually from one system or condition to another" },
+      { "target_word": "insensible to", "definition": "Unaware of, indifferent, or unresponsive to something" },
+      { "target_word": "curb", "definition": "To restrain, control, or keep something within limits" },
+      { "target_word": "imperative", "definition": "An urgent and vital necessity" },
+      { "target_word": "mitigate", "definition": "To make something less severe, harmful, or painful" },
+      { "target_word": "adverse", "definition": "Harmful, unfavourable, or working against success" },
+      { "target_word": "subsidize", "definition": "To support financially with public funds or state grants" },
+      { "target_word": "viable", "definition": "Practical, feasible, and capable of working successfully" },
+      { "target_word": "deterioration", "definition": "The process of becoming progressively worse in quality or state" }
+    ],
+    "step2_collocations": [
+      {
+        "word": "rapid depletion of",
+        "chunk": "rapid depletion of natural resources",
+        "preposition": "of",
+        "translations": {
+          "ru": "стремительное истощение природных ресурсов",
+          "en": "fast exhaustion of raw reserves",
+          "uk": "стрімке виснаження природних ресурсів",
+          "es": "rápido agotamiento de recursos naturales",
+          "de": "rasche Erschöpfung natürlicher Ressourcen",
+          "tr": "doğal kaynakların hızla tükenmesi"
+        }
+      },
+      {
+        "word": "transition to",
+        "chunk": "transition to sustainable models",
+        "preposition": "to",
+        "translations": {
+          "ru": "переход к устойчивым моделям",
+          "en": "shift toward eco-friendly systems",
+          "uk": "перехід до сталих моделей",
+          "es": "transición hacia modelos sostenibles",
+          "de": "Übergang zu nachhaltigen Modellen",
+          "tr": "sürdürülebilir modellere geçiş"
+        }
+      },
+      {
+        "word": "insensible to",
+        "chunk": "insensible to ecological risks",
+        "preposition": "to",
+        "translations": {
+          "ru": "невосприимчивый / равнодушный к рискам",
+          "en": "oblivious or indifferent to danger",
+          "uk": "байдужий до екологічних ризиків",
+          "es": "insensible a los riesgos ecológicos",
+          "de": "unempfänglich für ökologische Risiken",
+          "tr": "ekolojik risklere duyarsız"
+        }
+      },
+      {
+        "word": "curb",
+        "chunk": "curb carbon emissions",
+        "preposition": "—",
+        "translations": {
+          "ru": "сдерживать / обуздать выбросы углерода",
+          "en": "restrain greenhouse output",
+          "uk": "стримувати викиди вуглецю",
+          "es": "frenar las emisiones de carbono",
+          "de": "CO2-Emissionen eindämmen",
+          "tr": "karbon emisyonlarını dizginlemek"
+        }
+      },
+      {
+        "word": "imperative",
+        "chunk": "an imperative for survival",
+        "preposition": "for",
+        "translations": {
+          "ru": "императив / насущная необходимость для выживания",
+          "en": "a critical priority for existence",
+          "uk": "нагальна потреба для виживання",
+          "es": "un imperativo para la supervivencia",
+          "de": "ein Gebot für das Überleben",
+          "tr": "hayatta kalmak için zorunlu gereklilik"
+        }
+      },
+      {
+        "word": "mitigate",
+        "chunk": "mitigate adverse effects",
+        "preposition": "—",
+        "translations": {
+          "ru": "смягчить неблагоприятные последствия",
+          "en": "lessen harmful impacts",
+          "uk": "пом’якшити несприятливі наслідки",
+          "es": "mitigar los efectos adversos",
+          "de": "negative Folgen abmildern",
+          "tr": "olumsuz etkileri hafifletmek"
+        }
+      },
+      {
+        "word": "adverse",
+        "chunk": "adverse impact on health",
+        "preposition": "on",
+        "translations": {
+          "ru": "неблагоприятное влияние на здоровье",
+          "en": "damaging effects on wellbeing",
+          "uk": "несприятливий вплив на здоров’я",
+          "es": "impacto adverso en la salud",
+          "de": "negative Auswirkungen auf die Gesundheit",
+          "tr": "sağlık üzerinde olumsuz etki"
+        }
+      },
+      {
+        "word": "subsidize",
+        "chunk": "subsidize clean energy",
+        "preposition": "—",
+        "translations": {
+          "ru": "субсидировать чистую энергетику",
+          "en": "fund green power via grants",
+          "uk": "субсидувати чисту енергетику",
+          "es": "subvencionar la energía limpia",
+          "de": "saubere Energie subventionieren",
+          "tr": "temiz enerjiyi sübvanse etmek"
+        }
+      },
+      {
+        "word": "viable",
+        "chunk": "viable alternatives to transit",
+        "preposition": "to",
+        "translations": {
+          "ru": "жизнеспособные альтернативы транспорту",
+          "en": "practical substitutes for cars",
+          "uk": "життєздатні альтернативи транспорту",
+          "es": "alternativas viables al transporte",
+          "de": "tragfähige Alternativen zum Verkehr",
+          "tr": "ulaşıma uygulanabilir alternatifler"
+        }
+      },
+      {
+        "word": "deterioration",
+        "chunk": "deterioration of air quality",
+        "preposition": "of",
+        "translations": {
+          "ru": "ухудшение качества воздуха",
+          "en": "progressive decline of air purity",
+          "uk": "погіршення якості повітря",
+          "es": "deterioro de la calidad del aire",
+          "de": "Verschlechterung der Luftqualität",
+          "tr": "hava kalitesinin bozulması"
+        }
+      }
+    ],
+    "step3_quiz": [
+      { "id": 1, "sentence_before": "Unregulated mining causes the ", "sentence_after": " groundwater reserves and fertile soil.", "accepted_answers": ["rapid depletion of", "depletion of"] },
+      { "id": 2, "sentence_before": "The regional grid aims to ", "sentence_after": " zero-emission energy by 2035.", "accepted_answers": ["transition to"] },
+      { "id": 3, "sentence_before": "The board appeared completely ", "sentence_after": " warnings issued by climate scientists.", "accepted_answers": ["insensible to"] },
+      { "id": 4, "sentence_before": "Unless laws enforce strict caps, factories will fail to ", "sentence_after": " industrial emissions.", "accepted_answers": ["curb"] },
+      { "id": 5, "sentence_before": "Preserving biodiversity is not a luxury, but a categorical ", "sentence_after": " for planetary stability.", "accepted_answers": ["imperative"] },
+      { "id": 6, "sentence_before": "Coastal wetlands help ", "sentence_after": " the destructive force of storm surges.", "accepted_answers": ["mitigate"] },
+      { "id": 7, "sentence_before": "Fine dust particles can trigger severe and ", "sentence_after": " reactions in patients with asthma.", "accepted_answers": ["adverse"] },
+      { "id": 8, "sentence_before": "City hall voted to ", "sentence_after": " rooftop solar panels for low-income households.", "accepted_answers": ["subsidize", "subsidise"] },
+      { "id": 9, "sentence_before": "Protected cycling lanes offer a ", "sentence_after": " alternative to congested highways.", "accepted_answers": ["viable"] },
+      { "id": 10, "sentence_before": "Excess humidity accelerated the ", "sentence_after": " of historical stone facades.", "accepted_answers": ["deterioration"] }
+    ]
+  }
+}
