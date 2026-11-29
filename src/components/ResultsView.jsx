@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { isMatch } from '../utils/normalize'
+import { useMemo, useState } from 'react'
+import { getHighlightedTextSegments, isMatch } from '../utils/normalize'
 import { buildLessonShareUrl } from '../utils/shareUrl'
 import { copyLessonMarkdown, downloadAnkiTsv } from '../utils/exportLesson'
 
@@ -22,6 +22,26 @@ export function ResultsView({
   restartBtnRef,
 }) {
   const [copiedKind, setCopiedKind] = useState(null)
+  const [showPassage, setShowPassage] = useState(false)
+
+  const highlightedPassage = useMemo(() => {
+    if (!session?.text) return null
+    const allTargets = [
+      ...(session.definitions || []).flatMap(d => d.acceptableVariants || [d.targetWord]),
+      ...(session.targetWords || []),
+    ].filter(Boolean)
+
+    if (allTargets.length === 0) return session.text
+
+    const segments = getHighlightedTextSegments(session.text, allTargets)
+    return segments.map((seg, idx) => (
+      seg.highlighted ? (
+        <span key={idx} className="highlighted-match revealed">
+          {seg.text}
+        </span>
+      ) : seg.text
+    ))
+  }, [session])
 
   const total = session.recallQuestions.length || 1
   const pct = Math.round((recallScore / total) * 100)
@@ -111,6 +131,16 @@ export function ResultsView({
           </div>
 
           <div className="results-export-row">
+            {session.text && (
+              <button
+                type="button"
+                className={`btn-util-chip ${showPassage ? 'active' : ''}`}
+                onClick={() => setShowPassage(s => !s)}
+                aria-expanded={showPassage}
+              >
+                {showPassage ? (t.resultsHideContextBtn || 'Hide passage') : (t.resultsShowContextBtn || 'Context highlights')}
+              </button>
+            )}
             <button type="button" className="btn-util-chip" onClick={handleShare}>
               {copiedKind === 'share' ? t.shareCopiedBtn : t.shareLessonBtn}
             </button>
@@ -121,6 +151,12 @@ export function ResultsView({
               {copiedKind === 'md' ? t.mdCopiedBtn : t.copyMdBtn}
             </button>
           </div>
+
+          {showPassage && session.text && (
+            <div className="results-passage-box anim-blur-fade">
+              <p className="results-passage-text">{highlightedPassage}</p>
+            </div>
+          )}
         </div>
       </div>
     </div>

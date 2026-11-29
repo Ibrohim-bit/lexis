@@ -1,5 +1,9 @@
+import { useEffect, useState } from 'react'
+
+const CLOSE_ANIMATION_MS = 220
+
 /**
- * Universal top-anchored sliding drawer with blurred backdrop and Esc close bar.
+ * Universal top-anchored sliding drawer with blurred backdrop, two-way motion, and Esc close bar.
  */
 export function TopDrawer({
   isOpen,
@@ -8,16 +12,42 @@ export function TopDrawer({
   subtitle,
   closeLabel = 'Close',
   zOffset = 0,
+  hasBottomDrawer = false,
   children,
 }) {
-  if (!isOpen) return null
+  const [rendered, setRendered] = useState(isOpen)
+  const [isClosing, setIsClosing] = useState(false)
+  const [prevOpen, setPrevOpen] = useState(isOpen)
+
+  if (isOpen !== prevOpen) {
+    setPrevOpen(isOpen)
+    if (isOpen) {
+      setRendered(true)
+      setIsClosing(false)
+    } else if (rendered) {
+      setIsClosing(true)
+    }
+  }
+
+  useEffect(() => {
+    if (!isClosing) return undefined
+    const timer = setTimeout(() => {
+      setRendered(false)
+      setIsClosing(false)
+    }, CLOSE_ANIMATION_MS)
+    return () => clearTimeout(timer)
+  }, [isClosing])
+
+  if (!rendered) return null
+
+  const stateClass = isClosing ? 'is-closing' : ''
 
   return (
     <>
       <div
-        className="top-drawer-backdrop"
+        className={`top-drawer-backdrop ${stateClass}`}
         style={{ zIndex: 115 + zOffset * 10 }}
-        onClick={onClose}
+        onClick={isClosing ? undefined : onClose}
         aria-hidden="true"
       />
       <div
@@ -25,7 +55,7 @@ export function TopDrawer({
         style={{ zIndex: 120 + zOffset * 10 }}
       >
         <section
-          className="top-drawer-panel"
+          className={`top-drawer-panel ${stateClass} ${hasBottomDrawer ? 'has-bottom-drawer' : ''}`}
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -40,6 +70,7 @@ export function TopDrawer({
               type="button"
               className="btn-icon-close"
               onClick={onClose}
+              disabled={isClosing}
               aria-label={closeLabel}
             >
               ✕
@@ -53,6 +84,7 @@ export function TopDrawer({
               type="button"
               className="top-drawer-esc-btn"
               onClick={onClose}
+              disabled={isClosing}
             >
               <kbd className="kbd-badge">Esc</kbd>
               <span>{closeLabel}</span>

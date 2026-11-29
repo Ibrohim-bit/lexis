@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { PROVIDERS, detectProviderFromKey } from '../../shared/elsPrompts'
 import { OFFLINE_MOCK_PACKS, CEFR_WORD_BANK } from '../data/cefrPacks'
-import { LogoMark } from './LogoMark'
 import { ThemeIcon } from './HeaderBar'
 import { ProfileView } from './ProfileView'
 
@@ -18,18 +18,18 @@ function formatDuration(secs) {
 }
 
 function RetentionRing({ pct, statusClass }) {
-  const radius = 13
+  const radius = 16
   const circumference = 2 * Math.PI * radius
   const clamped = Math.max(0, Math.min(100, pct))
   const offset = circumference - (clamped / 100) * circumference
 
   return (
     <div className={`ws-ring-wrap ${statusClass}`} title={`${clamped}%`}>
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-        <circle cx="17" cy="17" r={radius} className="ws-ring-track" strokeWidth="2.5" fill="none" />
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r={radius} className="ws-ring-track" strokeWidth="2.5" fill="none" />
         <circle
-          cx="17"
-          cy="17"
+          cx="20"
+          cy="20"
           r={radius}
           className={`ws-ring-fill ${statusClass}`}
           strokeWidth="2.5"
@@ -61,6 +61,10 @@ export function WorkspaceView({
   hasAnyApiKey,
   hasBrowserKey,
   serverKeyConfigured,
+  llmConfig,
+  freeRemaining,
+  isKeyBannerHidden = false,
+  onDismissKeyBanner,
   pendingResume,
   onResumeSession,
   onDismissResume,
@@ -68,6 +72,8 @@ export function WorkspaceView({
   onOpenNewSession,
   onOpenApiDrawer,
   onOpenSessionDrawer,
+  onResumeHistorySession,
+  onDeleteSession,
   onStartOfflinePack,
   onPracticeWeakWords,
   onStartWithWords,
@@ -76,12 +82,36 @@ export function WorkspaceView({
   isAnyOverlayOpen,
 }) {
   const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [sessionFilter, setSessionFilter] = useState('all')
+  const [vocabFilter, setVocabFilter] = useState('all')
   const [levelFilter, setLevelFilter] = useState('all')
   const [selectedBankWords, setSelectedBankWords] = useState([])
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const searchInputRef = useRef(null)
+  const deleteTimerRef = useRef(null)
 
   const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
+
+  useEffect(() => {
+    return () => {
+      if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current)
+    }
+  }, [])
+
+  const handleDeleteClick = (e, itemId) => {
+    e.stopPropagation()
+    if (confirmDeleteId === itemId) {
+      if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current)
+      setConfirmDeleteId(null)
+      onDeleteSession?.(itemId)
+      return
+    }
+    setConfirmDeleteId(itemId)
+    if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current)
+    deleteTimerRef.current = setTimeout(() => {
+      setConfirmDeleteId(prev => (prev === itemId ? null : prev))
+    }, 4000)
+  }
 
   // Ctrl+F / Cmd+F focuses Workspace search input cleanly when no drawer is open
   useEffect(() => {
@@ -130,14 +160,16 @@ export function WorkspaceView({
   const normalizedQuery = searchQuery.trim().toLowerCase()
 
   const filteredSessions = history.filter(item => {
+    const isInProgress = item.status === 'in_progress'
     const total = item.totalQuestions || item.targetWords?.length || 0
     const score = item.recallScore ?? 0
     const pct = total > 0 ? Math.round((score / total) * 100) : 0
     const missed = item.missedWords || []
-    const isMastered = missed.length === 0 && pct >= 80
+    const isMastered = !isInProgress && missed.length === 0 && pct >= 80
 
-    if (statusFilter === 'mastered' && !isMastered) return false
-    if (statusFilter === 'review' && isMastered) return false
+    if (sessionFilter === 'in_progress' && !isInProgress) return false
+    if (sessionFilter === 'mastered' && !isMastered) return false
+    if (sessionFilter === 'review' && (isInProgress || isMastered)) return false
 
     if (!normalizedQuery) return true
     const haystack = [
@@ -192,8 +224,8 @@ export function WorkspaceView({
   })
 
   const filteredVocabulary = vocabStats.vocabList.filter(entry => {
-    if (statusFilter === 'mastered' && entry.status !== 'mastered') return false
-    if (statusFilter === 'review' && entry.status !== 'review') return false
+    if (vocabFilter === 'mastered' && entry.status !== 'mastered') return false
+    if (vocabFilter === 'review' && entry.status !== 'review') return false
 
     if (!normalizedQuery) return true
     const haystack = [entry.word, entry.chunk || '', entry.translation || '', entry.lastTopic || '']
@@ -205,6 +237,11 @@ export function WorkspaceView({
   const retentionText = vocabStats.totalSessions > 0 ? `${vocabStats.retentionPct}%` : '—'
   const resumeTopic = pendingResume?.rawLesson?.topic || pendingResume?.sessionMeta?.packLabel || 'Saved Session'
   const resumeStepLabel = pendingResume?.currentStep ? (t.stepLabels[pendingResume.currentStep] || '') : ''
+  const detectedProvider = detectProviderFromKey(llmConfig?.apiKey) || PROVIDERS[llmConfig?.provider] || PROVIDERS.groq
+  const personalProviderLabel = detectedProvider?.label || 'BYOK'
+  const freeStatusTitle = typeof freeRemaining === 'number'
+    ? t.aiStatusFreeRemaining(freeRemaining)
+    : t.aiStatusFreeTitle
 
   return (
     <div className="ws-shell">
@@ -212,18 +249,6 @@ export function WorkspaceView({
       <header className="ws-topbar">
         <div className="ws-topbar-inner">
           <div className="ws-topbar-left">
-            <button
-              type="button"
-              className="ws-brand-btn"
-              onClick={onNavigateLanding}
-              title={t.brandName}
-            >
-              <LogoMark size={26} />
-              <span className="ws-brand-name">{t.brandName}</span>
-            </button>
-
-            <span className="ws-nav-divider" aria-hidden="true" />
-
             <nav className="ws-tabs" role="tablist" aria-label="Workspace sections">
               {[
                 { id: 'sessions', label: t.wsTabSessions },
@@ -253,7 +278,7 @@ export function WorkspaceView({
               title={t.apiModalTitle}
             >
               <span className={`ws-key-dot ${hasAnyApiKey ? 'ready' : 'idle'}`} />
-              <span>{t.navApiKey}</span>
+              <span className="ws-util-label">{t.navApiKey}</span>
             </button>
 
             <button
@@ -261,7 +286,8 @@ export function WorkspaceView({
               className="btn-primary ws-new-btn"
               onClick={onOpenNewSession}
             >
-              <span>{t.wsNewSessionBtn}</span>
+              <span className="ws-new-label-desktop">{t.wsNewSessionBtn}</span>
+              <span className="ws-new-label-mobile">{t.wsNewSessionShortBtn}</span>
             </button>
 
             <div className="header-lang-switch" role="group" aria-label="Interface language">
@@ -290,6 +316,19 @@ export function WorkspaceView({
             >
               <ThemeIcon theme={theme} />
             </button>
+
+            <button
+              type="button"
+              className="btn-header-control icon-only"
+              onClick={onNavigateLanding}
+              title={t.navBackToLanding}
+              aria-label={t.navBackToLanding}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 10.5 12 3l9 7.5" />
+                <path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5" />
+              </svg>
+            </button>
           </div>
         </div>
       </header>
@@ -298,11 +337,43 @@ export function WorkspaceView({
       <main className="ws-main">
         <div className="ws-container">
 
-          {/* Micro-stats line + resume banner */}
+          {/* Micro-stats line + Hybrid AI status + resume banner */}
           <div className="ws-submeta-row">
-            <p className="ws-micro-stats">
-              {t.wsMicroStats(vocabStats.totalSessions, vocabStats.masteredCount, retentionText)}
-            </p>
+            <div className="ws-submeta-top-group">
+              <p className="ws-micro-stats">
+                {t.wsMicroStats(vocabStats.totalSessions, vocabStats.masteredCount, retentionText)}
+              </p>
+
+              {(!hasBrowserKey || !isKeyBannerHidden) && (
+                <div className={`ws-ai-status-pill ${hasBrowserKey ? 'personal' : 'free'}`}>
+                  <span className={`ws-key-dot ${hasBrowserKey ? 'ready' : 'free'}`} />
+                  <span className="ws-ai-status-label">
+                    {hasBrowserKey ? t.aiStatusPersonalTitle(personalProviderLabel) : freeStatusTitle}
+                  </span>
+                  {!hasBrowserKey ? (
+                    <button type="button" className="ws-ai-upgrade-btn" onClick={onOpenApiDrawer}>
+                      {t.aiAddOwnKeyBtn}
+                    </button>
+                  ) : (
+                    <>
+                      <button type="button" className="ws-ai-upgrade-btn subtle" onClick={onOpenApiDrawer}>
+                        {t.navApiKey}
+                      </button>
+                      {onDismissKeyBanner && (
+                        <button
+                          type="button"
+                          className="banner-close-btn"
+                          aria-label="Close banner"
+                          onClick={onDismissKeyBanner}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
 
             {pendingResume && (
               <div className="ws-resume-inline">
@@ -383,6 +454,24 @@ export function WorkspaceView({
                     </button>
                   ))}
                 </div>
+              ) : activeWsTab === 'sessions' ? (
+                <div className="ws-filter-group" role="group" aria-label="Session filter">
+                  {[
+                    { id: 'all', label: t.wsFilterAll },
+                    { id: 'in_progress', label: t.wsFilterInProgress },
+                    { id: 'review', label: t.wsFilterReview },
+                    { id: 'mastered', label: t.wsFilterMastered },
+                  ].map(f => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={`ws-filter-btn ${sessionFilter === f.id ? 'active' : ''}`}
+                      onClick={() => setSessionFilter(f.id)}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
               ) : (
                 <div className="ws-filter-group" role="group" aria-label="Mastery filter">
                   {[
@@ -393,8 +482,8 @@ export function WorkspaceView({
                     <button
                       key={f.id}
                       type="button"
-                      className={`ws-filter-btn ${statusFilter === f.id ? 'active' : ''}`}
-                      onClick={() => setStatusFilter(f.id)}
+                      className={`ws-filter-btn ${vocabFilter === f.id ? 'active' : ''}`}
+                      onClick={() => setVocabFilter(f.id)}
                     >
                       {f.label}
                     </button>
@@ -430,26 +519,33 @@ export function WorkspaceView({
                   <div className="ws-index-list">
                     {filteredSessions.map((item, idx) => {
                       const num = String(idx + 1).padStart(3, '0')
+                      const isInProgress = item.status === 'in_progress'
                       const total = item.totalQuestions || item.targetWords?.length || 0
                       const score = item.recallScore ?? 0
                       const pct = total > 0 ? Math.round((score / total) * 100) : 0
                       const missed = item.missedWords || []
-                      const isMastered = missed.length === 0 && pct >= 80
+                      const isMastered = !isInProgress && missed.length === 0 && pct >= 80
                       const statusClass = isMastered ? 'success' : pct >= 50 ? 'indigo' : 'error'
                       const previewText = item.lesson?.step1_passage || (item.targetWords || []).join(', ')
+                      const stepBadgeLabel = t.wsSessionStepNames?.[item.step] || item.step || 'STEP_1'
+                      const isConfirmingDelete = confirmDeleteId === item.id
 
                       return (
                         <div key={item.id} className="ws-row-block">
                           <div
-                            className="ws-index-row clickable anim-stagger"
+                            className={`ws-index-row clickable anim-stagger ${isInProgress ? 'is-in-progress' : ''}`}
                             style={{ '--stagger-idx': Math.min(idx, 10) }}
                             role="button"
                             tabIndex={0}
-                            onClick={() => onOpenSessionDrawer(item)}
+                            onClick={() => (isInProgress ? onResumeHistorySession?.(item) : onOpenSessionDrawer(item))}
                             onKeyDown={e => {
                               if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault()
-                                onOpenSessionDrawer(item)
+                                if (isInProgress) {
+                                  onResumeHistorySession?.(item)
+                                } else {
+                                  onOpenSessionDrawer(item)
+                                }
                               }
                             }}
                           >
@@ -468,7 +564,44 @@ export function WorkspaceView({
                             <div className="ws-row-meta">
                               <span className="ws-meta-mono">{formatDuration(item.elapsedSeconds)}</span>
                               <span className="ws-meta-mono">{t.wsSessionsWordsCount(item.targetWords?.length || total)}</span>
-                              <RetentionRing pct={pct} statusClass={statusClass} />
+                              {isInProgress ? (
+                                <div className="ws-inprogress-group">
+                                  <span className="ws-inprogress-badge">{t.wsSessionInProgressBadge}</span>
+                                  <span className="ws-step-pill">{stepBadgeLabel}</span>
+                                </div>
+                              ) : (
+                                <RetentionRing pct={pct} statusClass={statusClass} />
+                              )}
+                              <button
+                                type="button"
+                                className={isConfirmingDelete ? 'ws-row-delete-confirm' : 'ws-row-delete-btn'}
+                                onClick={e => handleDeleteClick(e, item.id)}
+                                onKeyDown={e => e.stopPropagation()}
+                                title={t.wsDeleteSessionTitle}
+                                aria-label={t.wsDeleteSessionTitle}
+                              >
+                                {isConfirmingDelete ? (
+                                  <span>{t.wsDeleteConfirmBtn}</span>
+                                ) : (
+                                  <svg
+                                    width="15"
+                                    height="15"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.9"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                  >
+                                    <polyline points="3 6 5 6 21 6" />
+                                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                    <path d="M10 11v6" />
+                                    <path d="M14 11v6" />
+                                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                                  </svg>
+                                )}
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -694,6 +827,66 @@ export function WorkspaceView({
 
         </div>
       </main>
+
+      {/* Mobile Floating Bottom Navigation Dock (< 768px only) */}
+      <nav className="ws-mobile-dock" role="tablist" aria-label="Mobile workspace navigation">
+        {[
+          {
+            id: 'sessions',
+            label: t.wsTabSessions,
+            icon: (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="2" />
+                <path d="M8 9h8M8 13h8M8 17h5" />
+              </svg>
+            ),
+          },
+          {
+            id: 'library',
+            label: t.wsTabLibrary,
+            icon: (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+              </svg>
+            ),
+          },
+          {
+            id: 'vocabulary',
+            label: t.wsTabVocabulary,
+            icon: (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+              </svg>
+            ),
+          },
+          {
+            id: 'profile',
+            label: t.wsTabProfile,
+            icon: (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            ),
+          },
+        ].map(tab => {
+          const isActive = activeWsTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`ws-mobile-dock-btn ${isActive ? 'active' : ''}`}
+              onClick={() => onChangeWsTab(tab.id)}
+            >
+              {tab.icon}
+              <span className="ws-mobile-dock-label">{tab.label}</span>
+            </button>
+          )
+        })}
+      </nav>
     </div>
   )
 }

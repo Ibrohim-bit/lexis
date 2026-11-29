@@ -3,11 +3,14 @@ import { isMatch } from '../utils/normalize'
 export function Step3Recall({
   t,
   session,
+  questions,
   recallAnswers,
   onRecallChange,
   onRecallKeyDown,
   step3InputsRef,
 }) {
+  const recallList = Array.isArray(questions) ? questions : session.recallQuestions
+
   return (
     <div className="step3-container">
       <div className="column-header-bar">
@@ -16,7 +19,7 @@ export function Step3Recall({
       </div>
 
       <div className="recall-scroll-list">
-        {session.recallQuestions.map((q, idx) => {
+        {recallList.map((q, idx) => {
           const currentVal = recallAnswers[q.id] || ''
           const isCorrect = isMatch(currentVal, q.acceptableVariants)
           const isWrong = currentVal.trim().length > 0 && !isCorrect

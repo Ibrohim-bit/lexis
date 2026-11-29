@@ -28,6 +28,7 @@ export function SessionActionsDrawer({
   t,
   uiLang,
   targetLang,
+  isOpen,
   sessionItem,
   onClose,
   onReviewSession,
@@ -84,7 +85,7 @@ export function SessionActionsDrawer({
 
   return (
     <TopDrawer
-      isOpen={Boolean(sessionItem)}
+      isOpen={Boolean(isOpen && sessionItem)}
       onClose={onClose}
       title={sessionItem?.topic || t.sessionDrawerTitle}
       subtitle={sessionItem ? `${modeLabel} · ${formatDate(sessionItem.createdAt, uiLang)}` : ''}

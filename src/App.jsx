@@ -1,10 +1,12 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import './App.css'
-import { fetchServerConfig, validateWords, generateLesson } from './api/client'
+import { fetchServerConfig, getLastFreeRemaining, validateWords, generateLesson } from './api/client'
 import { adaptLesson } from './utils/sessionAdapter'
 import { decodeLessonFromHash } from './utils/shareUrl'
+import { fisherYatesShuffle } from './utils/shuffle'
 import {
   isMatch,
+  isStep1AnswerMatch,
   parseWordsInput,
   hasInvalidTokens,
   normalizeText,
@@ -16,6 +18,8 @@ import {
   saveLangPrefs,
   loadLlmConfig,
   saveLlmConfig,
+  loadHideKeyBanner,
+  saveHideKeyBanner,
   loadProfile,
   saveProfile,
   loadHistory,
@@ -28,7 +32,6 @@ import {
   resetAllLocalData,
 } from './utils/storage'
 import { UI_STRINGS } from './i18n/translations'
-import { OFFLINE_MOCK_PACKS } from './data/cefrPacks'
 import { HeaderBar } from './components/HeaderBar'
 import { LandingView } from './components/LandingView'
 import { WorkspaceView } from './components/WorkspaceView'
@@ -74,6 +77,48 @@ function computeStreakDays(historyList, todayKey) {
   return streak
 }
 
+function buildInProgressEntry({
+  id,
+  mode,
+  packLabel,
+  createdAt,
+  lesson,
+  adaptedSession,
+  step,
+  userMatches,
+  recallAnswers,
+  step1Order,
+  recallOrder,
+  elapsedSeconds,
+}) {
+  const targetWords = (adaptedSession?.definitions || []).map(d => d.targetWord).filter(Boolean)
+  const totalQuestions = adaptedSession?.recallQuestions?.length || targetWords.length
+  const recallScore = (adaptedSession?.recallQuestions || []).reduce((score, q) => {
+    return isMatch(recallAnswers?.[q.id] || '', q.acceptableVariants) ? score + 1 : score
+  }, 0)
+
+  return {
+    id,
+    status: 'in_progress',
+    step,
+    createdAt: createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    mode: mode || 'mock',
+    packLabel: packLabel || '',
+    topic: adaptedSession?.topic || lesson?.topic || '',
+    targetWords,
+    lesson,
+    userMatches: userMatches || {},
+    recallAnswers: recallAnswers || {},
+    step1Order: step1Order || [],
+    recallOrder: recallOrder || [],
+    recallScore,
+    totalQuestions,
+    elapsedSeconds: elapsedSeconds || 0,
+    missedWords: [],
+  }
+}
+
 function getInitialView() {
   if (typeof window === 'undefined') return 'landing'
   if (window.location.hash.includes('lesson=')) return 'session'
@@ -84,21 +129,28 @@ function getInitialView() {
 
 export default function App() {
   const [view, setView] = useState(getInitialView)
+  const [routePhase, setRoutePhase] = useState('idle') // 'idle' | 'out' | 'loading' | 'in'
+  const [landingSlide, setLandingSlide] = useState(0)
   const [activeWsTab, setActiveWsTab] = useState('sessions')
   const [currentStep, setCurrentStep] = useState('INPUT')
   const [activeTab, setActiveTab] = useState('offline')
-  const [selectedPackId, setSelectedPackId] = useState(OFFLINE_MOCK_PACKS[0].id)
+  const [selectedPackId, setSelectedPackId] = useState(null)
 
   const [inputText, setInputText] = useState('')
   const [rawLesson, setRawLesson] = useState(null)
   const [sessionMeta, setSessionMeta] = useState({ id: '', mode: 'mock', packLabel: '' })
   const [userMatches, setUserMatches] = useState({})
   const [recallAnswers, setRecallAnswers] = useState({})
+  const [step1Order, setStep1Order] = useState([])
+  const [recallOrder, setRecallOrder] = useState([])
 
   // Preferences, Profile & BYOK Config
   const [theme, setTheme] = useState(loadTheme)
   const [langPrefs, setLangPrefs] = useState(loadLangPrefs)
   const [llmConfig, setLlmConfig] = useState(loadLlmConfig)
+  const [isKeyBannerHidden, setIsKeyBannerHidden] = useState(() => (
+    Boolean(loadLlmConfig().apiKey?.trim()) && loadHideKeyBanner()
+  ))
   const [profile, setProfile] = useState(loadProfile)
   const [serverConfig, setServerConfig] = useState({ serverKeyConfigured: false, providers: [] })
   const [todayDateKey] = useState(() => new Date().toISOString().slice(0, 10))
@@ -108,6 +160,7 @@ export default function App() {
   const [isNewSessionOpen, setIsNewSessionOpen] = useState(false)
   const [isApiDrawerOpen, setIsApiDrawerOpen] = useState(false)
   const [selectedSessionItem, setSelectedSessionItem] = useState(null)
+  const [isSessionDrawerOpen, setIsSessionDrawerOpen] = useState(false)
   const [isExitModalOpen, setIsExitModalOpen] = useState(false)
 
   // Step 2 Preposition Drill Mode
@@ -119,11 +172,13 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false)
   const [validationIssues, setValidationIssues] = useState([])
   const [error, setError] = useState(null)
+  const [errorCode, setErrorCode] = useState('')
+  const [freeRemaining, setFreeRemaining] = useState(null)
 
   // Timer & Step 1 state
   const [sessionStartTime, setSessionStartTime] = useState(null)
   const [elapsed, setElapsed] = useState(0)
-  const [passageFontSize, setPassageFontSize] = useState(18)
+  const [passageFontSize, setPassageFontSize] = useState(20)
   const [focusedDefIdx, setFocusedDefIdx] = useState(-1)
 
   // History & F5 Resume
@@ -148,6 +203,9 @@ export default function App() {
   const latestAnswersRef = useRef({ userMatches, recallAnswers })
   const hasHistorySentinelRef = useRef(false)
   const isActiveLessonRef = useRef(false)
+  const elapsedRef = useRef(0)
+  const viewRef = useRef(view)
+  const routeTimersRef = useRef([])
 
   const isActiveLesson = view === 'session' && ['STEP_1', 'STEP_2', 'STEP_3'].includes(currentStep)
 
@@ -159,6 +217,23 @@ export default function App() {
     isActiveLessonRef.current = isActiveLesson
   }, [isActiveLesson])
 
+  useEffect(() => {
+    elapsedRef.current = elapsed
+  }, [elapsed])
+
+  useEffect(() => {
+    viewRef.current = view
+  }, [view])
+
+  const clearRouteTimers = useCallback(() => {
+    routeTimersRef.current.forEach(clearTimeout)
+    routeTimersRef.current = []
+  }, [])
+
+  useEffect(() => {
+    return () => clearRouteTimers()
+  }, [clearRouteTimers])
+
   const t = UI_STRINGS[langPrefs.uiLang] || UI_STRINGS.en
 
   // Adapt lesson reactively when rawLesson or targetLang changes
@@ -167,13 +242,42 @@ export default function App() {
     return adaptLesson(rawLesson, langPrefs.targetLang)
   }, [rawLesson, langPrefs.targetLang])
 
-  // Aggregate live stats, total practice time & vocabulary glossary from history
+  // Shuffled Step 1 definitions (Fisher-Yates once per session initialization)
+  const orderedDefinitions = useMemo(() => {
+    if (!session?.definitions?.length) return []
+    if (!step1Order || step1Order.length === 0) return session.definitions
+    const byId = new Map(session.definitions.map(d => [d.id, d]))
+    const ordered = step1Order.map(id => byId.get(id)).filter(Boolean)
+    const seen = new Set(ordered.map(d => d.id))
+    const rest = session.definitions.filter(d => !seen.has(d.id))
+    return [...ordered, ...rest]
+  }, [session, step1Order])
+
+  // Shuffled Step 3 recall questions (Fisher-Yates) while keeping Results/Anki chronological
+  const orderedRecallQuestions = useMemo(() => {
+    if (!session?.recallQuestions?.length) return []
+    if (!recallOrder || recallOrder.length === 0) return session.recallQuestions
+    const byId = new Map(session.recallQuestions.map(q => [q.id, q]))
+    const ordered = recallOrder.map(id => byId.get(id)).filter(Boolean)
+    const seen = new Set(ordered.map(q => q.id))
+    const rest = session.recallQuestions.filter(q => !seen.has(q.id))
+    return [...ordered, ...rest]
+  }, [session, recallOrder])
+
+  const enterStep3 = useCallback((questionsSource) => {
+    const ids = (questionsSource || []).map(q => q.id)
+    setRecallOrder(fisherYatesShuffle(ids))
+    setCurrentStep('STEP_3')
+  }, [])
+
+  // Aggregate live stats, total practice time & vocabulary glossary from completed history
   const vocabStats = useMemo(() => {
     const wordMap = new Map()
     let retentionSum = 0
     let totalSeconds = 0
 
-    const chronological = [...history].reverse()
+    const completedHistory = history.filter(item => item.status !== 'in_progress')
+    const chronological = [...completedHistory].reverse()
     for (const item of chronological) {
       const total = item.totalQuestions || item.targetWords?.length || 0
       const score = item.recallScore ?? 0
@@ -222,11 +326,11 @@ export default function App() {
 
     const masteredCount = vocabList.filter(v => v.status === 'mastered').length
     const weakWords = vocabList.filter(v => v.status === 'review').map(v => v.word)
-    const retentionPct = history.length > 0 ? Math.round(retentionSum / history.length) : 0
-    const streakDays = computeStreakDays(history, todayDateKey)
+    const retentionPct = completedHistory.length > 0 ? Math.round(retentionSum / completedHistory.length) : 0
+    const streakDays = computeStreakDays(completedHistory, todayDateKey)
 
     return {
-      totalSessions: history.length,
+      totalSessions: completedHistory.length,
       masteredCount,
       retentionPct,
       streakDays,
@@ -242,30 +346,108 @@ export default function App() {
   // Fetch server config once
   useEffect(() => {
     fetchServerConfig()
-      .then(cfg => setServerConfig(cfg))
+      .then(cfg => {
+        setServerConfig(cfg)
+        if (typeof cfg?.remaining === 'number') {
+          setFreeRemaining(cfg.remaining)
+        }
+      })
       .catch(() => {})
   }, [])
 
+  const handleChangeLandingSlide = useCallback((nextIdx) => {
+    setLandingSlide(nextIdx)
+  }, [])
+
+  // Smooth blur-fade + indigo loading veil transition between / (landing) and /app (workspace)
+  const runRouteTransition = useCallback((targetView, { tab, pushUrl, resetSlide = false } = {}) => {
+    clearRouteTimers()
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+    const commitSwitch = () => {
+      if (tab) setActiveWsTab(tab)
+      if (resetSlide) {
+        setLandingSlide(0)
+      }
+      setView(targetView)
+      setCurrentStep('INPUT')
+      setIsFocusMode(false)
+      setIsNewSessionOpen(false)
+      setIsApiDrawerOpen(false)
+      setIsSessionDrawerOpen(false)
+      if (pushUrl) {
+        window.history.pushState({ lexisView: targetView }, '', pushUrl)
+      }
+    }
+
+    if (prefersReduced) {
+      commitSwitch()
+      setRoutePhase('idle')
+      return
+    }
+
+    setRoutePhase('out')
+    const t1 = setTimeout(() => {
+      commitSwitch()
+      setRoutePhase('loading')
+      const t2 = setTimeout(() => {
+        setRoutePhase('in')
+        const t3 = setTimeout(() => {
+          setRoutePhase('idle')
+        }, 320)
+        routeTimersRef.current.push(t3)
+      }, 140)
+      routeTimersRef.current.push(t2)
+    }, 240)
+    routeTimersRef.current.push(t1)
+  }, [clearRouteTimers])
+
   // SPA navigation helpers between / (landing) and /app (workspace)
   const navigateToLanding = useCallback(() => {
+    if (viewRef.current === 'landing') {
+      handleChangeLandingSlide(0)
+      return
+    }
+    if (viewRef.current === 'workspace') {
+      runRouteTransition('landing', {
+        pushUrl: window.location.pathname !== '/' ? '/' : null,
+        resetSlide: true,
+      })
+      return
+    }
+    setLandingSlide(0)
     setView('landing')
     setCurrentStep('INPUT')
     setIsNewSessionOpen(false)
-    setSelectedSessionItem(null)
+    setIsSessionDrawerOpen(false)
     if (window.location.pathname !== '/') {
       window.history.pushState({ lexisView: 'landing' }, '', '/')
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
+  }, [handleChangeLandingSlide, runRouteTransition])
 
   const navigateToWorkspace = useCallback((tab) => {
+    setHistory(loadHistory())
+    if (viewRef.current === 'workspace') {
+      if (tab) setActiveWsTab(tab)
+      return
+    }
+    if (viewRef.current === 'landing') {
+      runRouteTransition('workspace', {
+        tab,
+        pushUrl: !window.location.pathname.startsWith('/app') ? '/app' : null,
+      })
+      return
+    }
     if (tab) setActiveWsTab(tab)
     setView('workspace')
     setCurrentStep('INPUT')
     if (!window.location.pathname.startsWith('/app')) {
       window.history.pushState({ lexisView: 'workspace' }, '', '/app')
     }
-  }, [])
+  }, [runRouteTransition])
 
   // Handle #lesson=<encoded_data> shared links and ?words=w1,w2,w3 query parameters
   useEffect(() => {
@@ -296,18 +478,25 @@ export default function App() {
         setError(null)
         setValidationIssues([])
         setRawLesson(decoded)
-        setSessionMeta({ id: `shared-${Date.now()}`, mode: 'shared', packLabel: 'Shared' })
+        setSessionMeta({
+          id: `shared-${Date.now()}`,
+          mode: 'shared',
+          packLabel: 'Shared',
+          createdAt: new Date().toISOString(),
+        })
         setUserMatches({})
         setRecallAnswers({})
+        setStep1Order(fisherYatesShuffle(adapted.definitions.map(d => d.id)))
+        setRecallOrder([])
         setHidePrepositions(false)
         setRevealedPreps({})
         setSessionStartTime(Date.now())
         setElapsed(0)
-        setPassageFontSize(18)
+        setPassageFontSize(20)
         setFocusedDefIdx(-1)
         setPendingResume(null)
         setIsNewSessionOpen(false)
-        setSelectedSessionItem(null)
+        setIsSessionDrawerOpen(false)
         setView('session')
         setCurrentStep('STEP_1')
         return true
@@ -384,20 +573,41 @@ export default function App() {
     return () => clearInterval(tick)
   }, [sessionStartTime, view, currentStep])
 
-  // Auto-save active session (protects against accidental F5)
+  // Auto-save active session (protects against accidental F5 and syncs in-progress history)
   useEffect(() => {
     if (rawLesson && isActiveLesson) {
+      const currentElapsed = elapsedRef.current
       saveActiveSession({
         currentStep,
         rawLesson,
         sessionMeta,
         userMatches,
         recallAnswers,
-        elapsed,
+        step1Order,
+        recallOrder,
+        elapsed: currentElapsed,
         savedAt: Date.now(),
       })
+      if (!sessionMeta.preserveCompleted && session && sessionMeta.id) {
+        upsertHistorySession(
+          buildInProgressEntry({
+            id: sessionMeta.id,
+            mode: sessionMeta.mode,
+            packLabel: sessionMeta.packLabel,
+            createdAt: sessionMeta.createdAt,
+            lesson: rawLesson,
+            adaptedSession: session,
+            step: currentStep,
+            userMatches,
+            recallAnswers,
+            step1Order,
+            recallOrder,
+            elapsedSeconds: currentElapsed,
+          })
+        )
+      }
     }
-  }, [currentStep, isActiveLesson, rawLesson, sessionMeta, userMatches, recallAnswers, elapsed])
+  }, [currentStep, isActiveLesson, rawLesson, session, sessionMeta, userMatches, recallAnswers, step1Order, recallOrder])
 
   // Browser Back button protection during active sessions + SPA popstate sync
   useEffect(() => {
@@ -418,44 +628,51 @@ export default function App() {
         return
       }
       const nextView = window.location.pathname.startsWith('/app') ? 'workspace' : 'landing'
+      if (
+        nextView !== viewRef.current &&
+        (viewRef.current === 'landing' || viewRef.current === 'workspace')
+      ) {
+        runRouteTransition(nextView, { resetSlide: nextView === 'landing' })
+        return
+      }
       setView(nextView)
       setCurrentStep('INPUT')
       setIsFocusMode(false)
       setIsNewSessionOpen(false)
       setIsApiDrawerOpen(false)
-      setSelectedSessionItem(null)
+      setIsSessionDrawerOpen(false)
     }
 
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
-  }, [])
+  }, [runRouteTransition])
 
   // Derived input & score metrics
   const wordsList = useMemo(() => parseWordsInput(inputText), [inputText])
   const hasInvalidChars = useMemo(() => hasInvalidTokens(inputText), [inputText])
 
   const step1CorrectCount = useMemo(() => {
-    if (!session) return 0
-    return session.definitions.reduce((count, def) => {
-      const ok = isMatch(userMatches[def.id] || '', def.acceptableVariants || def.targetWord)
+    if (!orderedDefinitions.length) return 0
+    return orderedDefinitions.reduce((count, def) => {
+      const ok = isStep1AnswerMatch(userMatches[def.id] || '', def)
       return ok ? count + 1 : count
     }, 0)
-  }, [userMatches, session])
+  }, [userMatches, orderedDefinitions])
 
   const isStep1Complete = Boolean(
-    session && session.definitions.length > 0 && step1CorrectCount === session.definitions.length
+    orderedDefinitions.length > 0 && step1CorrectCount === orderedDefinitions.length
   )
 
   const recallScore = useMemo(() => {
-    if (!session) return 0
-    return session.recallQuestions.reduce((score, q) => {
+    if (!orderedRecallQuestions.length) return 0
+    return orderedRecallQuestions.reduce((score, q) => {
       const ok = isMatch(recallAnswers[q.id] || '', q.acceptableVariants)
       return ok ? score + 1 : score
     }, 0)
-  }, [recallAnswers, session])
+  }, [recallAnswers, orderedRecallQuestions])
 
   const isStep3Complete = Boolean(
-    session && session.recallQuestions.length > 0 && recallScore === session.recallQuestions.length
+    orderedRecallQuestions.length > 0 && recallScore === orderedRecallQuestions.length
   )
 
   // Callbacks
@@ -486,11 +703,14 @@ export default function App() {
   }, [])
 
   const navigateStep1 = useCallback((targetIdx) => {
-    if (!session?.definitions?.length) return
-    const clamped = Math.max(0, Math.min(targetIdx, session.definitions.length - 1))
+    if (!orderedDefinitions.length) return
+    const clamped = Math.max(0, Math.min(targetIdx, orderedDefinitions.length - 1))
+    setFocusedDefIdx(clamped)
     defItemsRef.current[clamped]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    step1InputsRef.current[clamped]?.focus()
-  }, [session])
+    setTimeout(() => {
+      step1InputsRef.current[clamped]?.focus()
+    }, 15)
+  }, [orderedDefinitions])
 
   const resetHistorySentinel = useCallback(() => {
     if (hasHistorySentinelRef.current) {
@@ -514,7 +734,10 @@ export default function App() {
 
     const entry = {
       id: sessionMeta.id || `sess-${Date.now()}`,
-      createdAt: new Date().toISOString(),
+      status: 'completed',
+      step: 'RESULTS',
+      createdAt: sessionMeta.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       mode: sessionMeta.mode || 'ai',
       packLabel: sessionMeta.packLabel || '',
       topic: session.topic,
@@ -540,6 +763,8 @@ export default function App() {
     setSessionMeta({ id: '', mode: 'mock', packLabel: '' })
     setUserMatches({})
     setRecallAnswers({})
+    setStep1Order([])
+    setRecallOrder([])
     setError(null)
     setValidationIssues([])
     setIsFocusMode(false)
@@ -548,7 +773,7 @@ export default function App() {
     setRevealedPreps({})
     setSessionStartTime(null)
     setElapsed(0)
-    setPassageFontSize(18)
+    setPassageFontSize(20)
     setFocusedDefIdx(-1)
     clearActiveSession()
     setPendingResume(null)
@@ -567,36 +792,58 @@ export default function App() {
   }, [isActiveLesson, view, handleExitToWorkspace, navigateToLanding])
 
   const handleSaveAndExit = useCallback(() => {
-    if (rawLesson && isActiveLesson) {
-      const snapshot = {
-        currentStep,
-        rawLesson,
-        sessionMeta,
+    if (rawLesson && isActiveLesson && session && !sessionMeta.preserveCompleted) {
+      const inProgressEntry = buildInProgressEntry({
+        id: sessionMeta.id || `sess-${Date.now()}`,
+        mode: sessionMeta.mode,
+        packLabel: sessionMeta.packLabel,
+        createdAt: sessionMeta.createdAt,
+        lesson: rawLesson,
+        adaptedSession: session,
+        step: currentStep,
         userMatches,
         recallAnswers,
-        elapsed,
-        savedAt: Date.now(),
-      }
-      saveActiveSession(snapshot)
-      setPendingResume(snapshot)
+        step1Order,
+        recallOrder,
+        elapsedSeconds: elapsed,
+      })
+      const updatedHistory = upsertHistorySession(inProgressEntry)
+      setHistory(updatedHistory)
     }
+    clearActiveSession()
+    setPendingResume(null)
     resetHistorySentinel()
     setIsExitModalOpen(false)
     setIsFocusMode(false)
     setRawLesson(null)
+    setStep1Order([])
+    setRecallOrder([])
     setSessionStartTime(null)
     setCurrentStep('INPUT')
     navigateToWorkspace('sessions')
-  }, [rawLesson, isActiveLesson, currentStep, sessionMeta, userMatches, recallAnswers, elapsed, resetHistorySentinel, navigateToWorkspace])
+  }, [
+    rawLesson,
+    isActiveLesson,
+    session,
+    currentStep,
+    sessionMeta,
+    userMatches,
+    recallAnswers,
+    step1Order,
+    recallOrder,
+    elapsed,
+    resetHistorySentinel,
+    navigateToWorkspace,
+  ])
 
   // Autofocus on step change
   useEffect(() => {
     if (view !== 'session') return undefined
     const timer = setTimeout(() => {
       const { userMatches: curMatches, recallAnswers: curRecalls } = latestAnswersRef.current
-      if (currentStep === 'STEP_1' && session) {
-        const firstUnsolved = session.definitions.findIndex(
-          def => !isMatch(curMatches[def.id] || '', def.acceptableVariants || def.targetWord)
+      if (currentStep === 'STEP_1' && orderedDefinitions.length > 0) {
+        const firstUnsolved = orderedDefinitions.findIndex(
+          def => !isStep1AnswerMatch(curMatches[def.id] || '', def)
         )
         if (firstUnsolved !== -1) {
           step1InputsRef.current[firstUnsolved]?.focus()
@@ -605,8 +852,8 @@ export default function App() {
         }
       } else if (currentStep === 'STEP_2') {
         step2LockRef.current?.focus()
-      } else if (currentStep === 'STEP_3' && session) {
-        const firstUnsolved = session.recallQuestions.findIndex(
+      } else if (currentStep === 'STEP_3' && orderedRecallQuestions.length > 0) {
+        const firstUnsolved = orderedRecallQuestions.findIndex(
           q => !isMatch(curRecalls[q.id] || '', q.acceptableVariants)
         )
         if (firstUnsolved !== -1) {
@@ -620,7 +867,7 @@ export default function App() {
     }, 60)
 
     return () => clearTimeout(timer)
-  }, [view, currentStep, session])
+  }, [view, currentStep, orderedDefinitions, orderedRecallQuestions])
 
   // Global Keyboard Shortcuts (Esc priority across topmost overlays + trainer navigation)
   useEffect(() => {
@@ -636,8 +883,8 @@ export default function App() {
           setIsApiDrawerOpen(false)
           return
         }
-        if (selectedSessionItem) {
-          setSelectedSessionItem(null)
+        if (isSessionDrawerOpen) {
+          setIsSessionDrawerOpen(false)
           return
         }
         if (isNewSessionOpen) {
@@ -646,7 +893,7 @@ export default function App() {
         }
       }
 
-      if (isExitModalOpen || isApiDrawerOpen || isNewSessionOpen || selectedSessionItem) return
+      if (isExitModalOpen || isApiDrawerOpen || isNewSessionOpen || isSessionDrawerOpen) return
       if (view !== 'session') return
 
       const isInsideInput =
@@ -654,9 +901,9 @@ export default function App() {
 
       if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowRight') {
         e.preventDefault()
-        if (currentStep === 'STEP_1' && session) {
+        if (currentStep === 'STEP_1' && orderedDefinitions.length > 0) {
           const currIdx = focusedDefIdx >= 0 ? focusedDefIdx : 0
-          if (currIdx < session.definitions.length - 1) {
+          if (currIdx < orderedDefinitions.length - 1) {
             navigateStep1(currIdx + 1)
           } else if (isStep1Complete) {
             setCurrentStep('STEP_2')
@@ -664,11 +911,11 @@ export default function App() {
             navigateStep1(0)
           }
         } else if (currentStep === 'STEP_2') {
-          setCurrentStep('STEP_3')
-        } else if (currentStep === 'STEP_3' && session) {
+          enterStep3(session?.recallQuestions)
+        } else if (currentStep === 'STEP_3' && orderedRecallQuestions.length > 0) {
           const activeIdx = step3InputsRef.current.findIndex(el => el === document.activeElement)
           const nextIdx = activeIdx >= 0 ? activeIdx + 1 : 0
-          if (nextIdx < session.recallQuestions.length) {
+          if (nextIdx < orderedRecallQuestions.length) {
             step3InputsRef.current[nextIdx]?.focus()
           } else if (isStep3Complete) {
             finishToResults()
@@ -679,15 +926,15 @@ export default function App() {
 
       if ((e.ctrlKey || e.metaKey) && e.key === 'ArrowLeft') {
         e.preventDefault()
-        if (currentStep === 'STEP_1' && session) {
+        if (currentStep === 'STEP_1' && orderedDefinitions.length > 0) {
           const currIdx = focusedDefIdx >= 0 ? focusedDefIdx : 0
           if (currIdx > 0) navigateStep1(currIdx - 1)
-          else navigateStep1(session.definitions.length - 1)
+          else navigateStep1(orderedDefinitions.length - 1)
         } else if (currentStep === 'STEP_2') {
           setCurrentStep('STEP_1')
-        } else if (currentStep === 'STEP_3' && session) {
+        } else if (currentStep === 'STEP_3' && orderedRecallQuestions.length > 0) {
           const activeIdx = step3InputsRef.current.findIndex(el => el === document.activeElement)
-          const prevIdx = activeIdx > 0 ? activeIdx - 1 : session.recallQuestions.length - 1
+          const prevIdx = activeIdx > 0 ? activeIdx - 1 : orderedRecallQuestions.length - 1
           step3InputsRef.current[prevIdx]?.focus()
         }
         return
@@ -717,7 +964,7 @@ export default function App() {
           setCurrentStep('STEP_2')
         } else if (currentStep === 'STEP_2') {
           e.preventDefault()
-          setCurrentStep('STEP_3')
+          enterStep3(session?.recallQuestions)
         } else if (currentStep === 'STEP_3' && isStep3Complete) {
           e.preventDefault()
           finishToResults()
@@ -740,30 +987,33 @@ export default function App() {
     isExitModalOpen,
     isApiDrawerOpen,
     isNewSessionOpen,
-    selectedSessionItem,
+    isSessionDrawerOpen,
     session,
+    orderedDefinitions,
+    orderedRecallQuestions,
     focusedDefIdx,
+    enterStep3,
     navigateStep1,
     toggleHidePrepositions,
     finishToResults,
     handleExitToWorkspace,
   ])
 
-  // Step 1 input change + auto-jump
+  // Step 1 input change + auto-jump (operates on shuffled orderedDefinitions)
   const handleDefMatchChange = (defId, value, index) => {
     setUserMatches(prev => {
       const updated = { ...prev, [defId]: value }
-      const targetDef = session.definitions[index]
+      const targetDef = orderedDefinitions[index]
 
-      if (isMatch(value, targetDef.acceptableVariants || targetDef.targetWord)) {
+      if (targetDef && isStep1AnswerMatch(value, targetDef)) {
         setTimeout(() => {
-          const forwardIdx = session.definitions.findIndex(
-            (d, i) => i > index && !isMatch(updated[d.id] || '', d.acceptableVariants || d.targetWord)
+          const forwardIdx = orderedDefinitions.findIndex(
+            (d, i) => i > index && !isStep1AnswerMatch(updated[d.id] || '', d)
           )
           const nextIdx = forwardIdx !== -1
             ? forwardIdx
-            : session.definitions.findIndex(
-                d => !isMatch(updated[d.id] || '', d.acceptableVariants || d.targetWord)
+            : orderedDefinitions.findIndex(
+                d => !isStep1AnswerMatch(updated[d.id] || '', d)
               )
 
           if (nextIdx !== -1) navigateStep1(nextIdx)
@@ -778,22 +1028,23 @@ export default function App() {
   const handleStep1KeyDown = (e, index, defId) => {
     const isCtrlRight = (e.ctrlKey || e.metaKey) && e.key === 'ArrowRight'
     const isCtrlLeft = (e.ctrlKey || e.metaKey) && e.key === 'ArrowLeft'
+    const totalDefs = orderedDefinitions.length
 
     if (e.key === 'ArrowDown' || isCtrlRight) {
       e.preventDefault()
       e.stopPropagation()
-      if (index < session.definitions.length - 1) navigateStep1(index + 1)
+      if (index < totalDefs - 1) navigateStep1(index + 1)
       else if (isStep1Complete) step1ContinueRef.current?.focus()
       else navigateStep1(0)
     } else if (e.key === 'ArrowUp' || isCtrlLeft) {
       e.preventDefault()
       e.stopPropagation()
       if (index > 0) navigateStep1(index - 1)
-      else navigateStep1(session.definitions.length - 1)
+      else navigateStep1(totalDefs - 1)
     } else if (e.key === 'Escape') {
       e.preventDefault()
-      const def = session.definitions[index]
-      const isAlreadyCorrect = isMatch(userMatches[defId] || '', def?.acceptableVariants || def?.targetWord)
+      const def = orderedDefinitions[index]
+      const isAlreadyCorrect = isStep1AnswerMatch(userMatches[defId] || '', def)
       if (!isAlreadyCorrect) {
         setUserMatches(prev => ({ ...prev, [defId]: '' }))
       }
@@ -802,14 +1053,14 @@ export default function App() {
       if (isStep1Complete) {
         setCurrentStep('STEP_2')
       } else {
-        const nextUnsolved = session.definitions.findIndex(
-          (d, i) => i > index && !isMatch(userMatches[d.id] || '', d.acceptableVariants || d.targetWord)
+        const nextUnsolved = orderedDefinitions.findIndex(
+          (d, i) => i > index && !isStep1AnswerMatch(userMatches[d.id] || '', d)
         )
         if (nextUnsolved !== -1) {
           navigateStep1(nextUnsolved)
         } else {
-          const anyUnsolved = session.definitions.findIndex(
-            d => !isMatch(userMatches[d.id] || '', d.acceptableVariants || d.targetWord)
+          const anyUnsolved = orderedDefinitions.findIndex(
+            d => !isStep1AnswerMatch(userMatches[d.id] || '', d)
           )
           if (anyUnsolved !== -1) navigateStep1(anyUnsolved)
           else step1ContinueRef.current?.focus()
@@ -818,20 +1069,20 @@ export default function App() {
     }
   }
 
-  // Step 3 recall change + auto-jump
+  // Step 3 recall change + auto-jump (operates on shuffled orderedRecallQuestions)
   const handleRecallChange = (qId, value, index) => {
     setRecallAnswers(prev => {
       const updated = { ...prev, [qId]: value }
-      const targetQuestion = session.recallQuestions[index]
+      const targetQuestion = orderedRecallQuestions[index]
 
-      if (isMatch(value, targetQuestion.acceptableVariants)) {
+      if (targetQuestion && isMatch(value, targetQuestion.acceptableVariants)) {
         setTimeout(() => {
-          const forwardIdx = session.recallQuestions.findIndex(
+          const forwardIdx = orderedRecallQuestions.findIndex(
             (q, i) => i > index && !isMatch(updated[q.id] || '', q.acceptableVariants)
           )
           const nextIdx = forwardIdx !== -1
             ? forwardIdx
-            : session.recallQuestions.findIndex(
+            : orderedRecallQuestions.findIndex(
                 q => !isMatch(updated[q.id] || '', q.acceptableVariants)
               )
 
@@ -847,20 +1098,19 @@ export default function App() {
   const handleStep3KeyDown = (e, index, qId) => {
     const isCtrlRight = (e.ctrlKey || e.metaKey) && e.key === 'ArrowRight'
     const isCtrlLeft = (e.ctrlKey || e.metaKey) && e.key === 'ArrowLeft'
+    const totalCount = orderedRecallQuestions.length
 
     if (e.key === 'ArrowDown' || isCtrlRight) {
       e.preventDefault()
       e.stopPropagation()
-      const next = step3InputsRef.current[index + 1]
-      if (next) next.focus()
+      if (index + 1 < totalCount) step3InputsRef.current[index + 1]?.focus()
       else if (isStep3Complete) step3FinishRef.current?.focus()
       else step3InputsRef.current[0]?.focus()
     } else if (e.key === 'ArrowUp' || isCtrlLeft) {
       e.preventDefault()
       e.stopPropagation()
-      const prev = step3InputsRef.current[index - 1]
-      if (prev) prev.focus()
-      else step3InputsRef.current[session.recallQuestions.length - 1]?.focus()
+      if (index > 0) step3InputsRef.current[index - 1]?.focus()
+      else step3InputsRef.current[totalCount - 1]?.focus()
     } else if (e.key === 'Escape') {
       e.preventDefault()
       setRecallAnswers(prev => ({ ...prev, [qId]: '' }))
@@ -868,16 +1118,18 @@ export default function App() {
       e.preventDefault()
       if (isStep3Complete) {
         finishToResults()
+      } else if (index + 1 < totalCount) {
+        step3InputsRef.current[index + 1]?.focus()
       } else {
-        const next = step3InputsRef.current[index + 1]
-        if (next) next.focus()
-        else step3FinishRef.current?.focus()
+        step3FinishRef.current?.focus()
       }
     }
   }
 
   // Launch Offline Mock Pack
   const handleStartOfflinePack = (pack) => {
+    const adapted = adaptLesson(pack.lesson, langPrefs.targetLang)
+    const initialStep1Order = fisherYatesShuffle(adapted.definitions.map(d => d.id))
     setError(null)
     setValidationIssues([])
     setRawLesson(pack.lesson)
@@ -885,18 +1137,22 @@ export default function App() {
       id: `sess-${Date.now()}`,
       mode: 'mock',
       packLabel: pack.badge,
+      createdAt: new Date().toISOString(),
     })
     setUserMatches({})
     setRecallAnswers({})
+    setStep1Order(initialStep1Order)
+    setRecallOrder([])
     setHidePrepositions(false)
     setRevealedPreps({})
     setSessionStartTime(Date.now())
     setElapsed(0)
-    setPassageFontSize(18)
+    setPassageFontSize(20)
     setFocusedDefIdx(-1)
     setPendingResume(null)
     setIsNewSessionOpen(false)
-    setSelectedSessionItem(null)
+    setSelectedPackId(null)
+    setIsSessionDrawerOpen(false)
     if (!window.location.pathname.startsWith('/app')) {
       window.history.pushState({ lexisView: 'workspace' }, '', '/app')
     }
@@ -904,16 +1160,12 @@ export default function App() {
     setCurrentStep('STEP_1')
   }
 
-  // Launch Custom AI Lesson
+  // Launch Custom AI Lesson (Hybrid: direct browser BYOK or Built-in Free AI via /api/generate)
   const handleStartCustom = async () => {
     if (wordsList.length === 0 || wordsList.length > 25 || hasInvalidChars) return
 
-    if (!hasAnyApiKey) {
-      setIsApiDrawerOpen(true)
-      return
-    }
-
     setError(null)
+    setErrorCode('')
     setValidationIssues([])
     setIsLoading(true)
     setLoadingStage(0)
@@ -937,31 +1189,54 @@ export default function App() {
         llmConfig,
       })
 
+      const latestQuota = getLastFreeRemaining()
+      if (typeof latestQuota === 'number') {
+        setFreeRemaining(latestQuota)
+      }
+
+      const adapted = adaptLesson(raw, langPrefs.targetLang)
+      const initialStep1Order = fisherYatesShuffle(adapted.definitions.map(d => d.id))
+
       setRawLesson(raw)
       setSessionMeta({
         id: `sess-${Date.now()}`,
         mode: 'ai',
         packLabel: 'AI',
+        createdAt: new Date().toISOString(),
       })
       setUserMatches({})
       setRecallAnswers({})
+      setStep1Order(initialStep1Order)
+      setRecallOrder([])
       setHidePrepositions(false)
       setRevealedPreps({})
       setSessionStartTime(Date.now())
       setElapsed(0)
-      setPassageFontSize(18)
+      setPassageFontSize(20)
       setFocusedDefIdx(-1)
       setPendingResume(null)
       setIsNewSessionOpen(false)
-      setSelectedSessionItem(null)
+      setIsSessionDrawerOpen(false)
       if (!window.location.pathname.startsWith('/app')) {
         window.history.pushState({ lexisView: 'workspace' }, '', '/app')
       }
       setView('session')
       setCurrentStep('STEP_1')
     } catch (err) {
-      setError(err.message || 'Server connection error')
-      if (err.code === 'API_KEY_REQUIRED' || err.status === 401) {
+      const latestQuota = getLastFreeRemaining()
+      if (typeof latestQuota === 'number') {
+        setFreeRemaining(latestQuota)
+      }
+      const code = err.code || ''
+      setErrorCode(code)
+      if (code === 'FREE_QUOTA_EXCEEDED' || err.status === 429) {
+        setError(t.aiQuotaExceededHint)
+      } else if (code === 'NO_SERVER_KEY' || err.status === 503) {
+        setError(t.aiNoServerKeyHint)
+      } else {
+        setError(err.message || 'Server connection error')
+      }
+      if (code === 'API_KEY_REQUIRED' || err.status === 401) {
         setIsApiDrawerOpen(true)
       }
     } finally {
@@ -980,10 +1255,22 @@ export default function App() {
   // Resume interrupted session
   const handleResumeSession = () => {
     if (!pendingResume) return
+    const adapted = adaptLesson(pendingResume.rawLesson, langPrefs.targetLang)
+    const savedStep1Order = Array.isArray(pendingResume.step1Order) && pendingResume.step1Order.length > 0
+      ? pendingResume.step1Order
+      : fisherYatesShuffle(adapted.definitions.map(d => d.id))
+    const savedOrder = Array.isArray(pendingResume.recallOrder) && pendingResume.recallOrder.length > 0
+      ? pendingResume.recallOrder
+      : (pendingResume.currentStep === 'STEP_3'
+        ? fisherYatesShuffle(adapted.recallQuestions.map(q => q.id))
+        : [])
+
     setRawLesson(pendingResume.rawLesson)
     setSessionMeta(pendingResume.sessionMeta || { id: `sess-${Date.now()}`, mode: 'mock', packLabel: '' })
     setUserMatches(pendingResume.userMatches || {})
     setRecallAnswers(pendingResume.recallAnswers || {})
+    setStep1Order(savedStep1Order)
+    setRecallOrder(savedOrder)
     const restoredElapsed = pendingResume.elapsed || 0
     setElapsed(restoredElapsed)
     setSessionStartTime(Date.now() - restoredElapsed * 1000)
@@ -997,6 +1284,63 @@ export default function App() {
     setPendingResume(null)
   }
 
+  // Resume an unfinished session directly from Workspace Sessions list
+  const handleResumeHistorySession = useCallback((item) => {
+    if (!item?.lesson) return
+    const adapted = adaptLesson(item.lesson, langPrefs.targetLang)
+    const targetStep = ['STEP_1', 'STEP_2', 'STEP_3'].includes(item.step) ? item.step : 'STEP_1'
+    const restoredStep1Order = Array.isArray(item.step1Order) && item.step1Order.length > 0
+      ? item.step1Order
+      : fisherYatesShuffle(adapted.definitions.map(d => d.id))
+    const restoredRecallOrder = Array.isArray(item.recallOrder) && item.recallOrder.length > 0
+      ? item.recallOrder
+      : (targetStep === 'STEP_3'
+        ? fisherYatesShuffle(adapted.recallQuestions.map(q => q.id))
+        : [])
+    const restoredElapsed = item.elapsedSeconds || 0
+
+    setError(null)
+    setValidationIssues([])
+    setRawLesson(item.lesson)
+    setSessionMeta({
+      id: item.id,
+      mode: item.mode || 'mock',
+      packLabel: item.packLabel || '',
+      createdAt: item.createdAt,
+    })
+    setUserMatches(item.userMatches || {})
+    setRecallAnswers(item.recallAnswers || {})
+    setStep1Order(restoredStep1Order)
+    setRecallOrder(restoredRecallOrder)
+    setHidePrepositions(false)
+    setRevealedPreps({})
+    setElapsed(restoredElapsed)
+    setSessionStartTime(Date.now() - restoredElapsed * 1000)
+    setPassageFontSize(20)
+    setFocusedDefIdx(-1)
+    setPendingResume(null)
+    setIsNewSessionOpen(false)
+    setIsSessionDrawerOpen(false)
+    if (!window.location.pathname.startsWith('/app')) {
+      window.history.pushState({ lexisView: 'workspace' }, '', '/app')
+    }
+    setView('session')
+    setCurrentStep(targetStep)
+  }, [langPrefs.targetLang])
+
+  const handleDeleteHistorySession = useCallback((id) => {
+    const next = deleteHistorySession(id)
+    setHistory(next)
+    setPendingResume(prev => {
+      if (prev?.sessionMeta?.id === id) {
+        clearActiveSession()
+        return null
+      }
+      return prev
+    })
+    setSelectedSessionItem(prev => (prev?.id === id ? null : prev))
+  }, [])
+
   // History Session Actions
   const handleReviewFromHistory = (item) => {
     setRawLesson(item.lesson)
@@ -1004,6 +1348,8 @@ export default function App() {
       id: item.id,
       mode: item.mode,
       packLabel: item.packLabel || '',
+      createdAt: item.createdAt,
+      preserveCompleted: item.status !== 'in_progress',
     })
     const adapted = adaptLesson(item.lesson, langPrefs.targetLang)
     const prefilledMatches = {}
@@ -1012,6 +1358,8 @@ export default function App() {
     })
     setUserMatches(prefilledMatches)
     setRecallAnswers({})
+    setStep1Order(fisherYatesShuffle(adapted.definitions.map(d => d.id)))
+    setRecallOrder([])
     setHidePrepositions(false)
     setRevealedPreps({})
     setSessionStartTime(Date.now())
@@ -1021,18 +1369,22 @@ export default function App() {
   }
 
   const handleRetryRecallFromHistory = (item) => {
+    const adapted = adaptLesson(item.lesson, langPrefs.targetLang)
     setRawLesson(item.lesson)
     setSessionMeta({
       id: item.id,
       mode: item.mode,
       packLabel: item.packLabel || '',
+      createdAt: item.createdAt,
+      preserveCompleted: item.status !== 'in_progress',
     })
     setUserMatches({})
     setRecallAnswers({})
+    setStep1Order(fisherYatesShuffle(adapted.definitions.map(d => d.id)))
     setSessionStartTime(Date.now())
     setElapsed(0)
     setView('session')
-    setCurrentStep('STEP_3')
+    enterStep3(adapted.recallQuestions)
   }
 
   const handlePracticeWords = (words) => {
@@ -1044,9 +1396,11 @@ export default function App() {
     setError(null)
     setIsFocusMode(false)
     setRawLesson(null)
+    setStep1Order([])
+    setRecallOrder([])
     setSessionStartTime(null)
     setCurrentStep('INPUT')
-    setSelectedSessionItem(null)
+    setIsSessionDrawerOpen(false)
     navigateToWorkspace()
     setIsNewSessionOpen(true)
     setTimeout(() => {
@@ -1057,7 +1411,17 @@ export default function App() {
   const handleSaveApiConfig = (cfg) => {
     setLlmConfig(cfg)
     saveLlmConfig(cfg)
+    if (!cfg?.apiKey?.trim()) {
+      saveHideKeyBanner(false)
+      setIsKeyBannerHidden(false)
+    }
     setError(null)
+    setErrorCode('')
+  }
+
+  const handleDismissKeyBanner = () => {
+    saveHideKeyBanner(true)
+    setIsKeyBannerHidden(true)
   }
 
   const handleImportBackup = ({ history: importedHistory, profile: importedProfile, langPrefs: importedLangPrefs }) => {
@@ -1083,7 +1447,9 @@ export default function App() {
     setHistory([])
     setPendingResume(null)
     setProfile(loadProfile())
-    setLlmConfig({ provider: 'groq', apiKey: '', model: '' })
+    setLlmConfig({ provider: 'groq', apiKey: '', model: '', baseUrl: '' })
+    setIsKeyBannerHidden(false)
+    setIsSessionDrawerOpen(false)
     setSelectedSessionItem(null)
   }
 
@@ -1107,16 +1473,123 @@ export default function App() {
   }
 
   const isSession = view === 'session'
+  const isLanding = view === 'landing'
   const currentStepIdx = STEPS.findIndex(s => s.id === currentStep)
-  const isAnyOverlayOpen = isNewSessionOpen || isApiDrawerOpen || Boolean(selectedSessionItem) || isExitModalOpen
+  const isAnyOverlayOpen = isNewSessionOpen || isApiDrawerOpen || isSessionDrawerOpen || isExitModalOpen
+
+  const routeStageClass =
+    routePhase === 'out'
+      ? 'route-stage-out'
+      : routePhase === 'loading'
+        ? 'route-stage-hidden'
+        : routePhase === 'in'
+          ? 'route-stage-in'
+          : ''
 
   return (
     <div
-      className={`app-shell ${isSession ? 'session-locked-viewport' : 'landing-shell'} ${isFocusMode ? 'focus-mode-active' : ''}`}
+      className={`app-shell ${isSession ? 'session-locked-viewport' : isLanding ? 'landing-viewport-locked' : 'workspace-shell'} ${isFocusMode ? 'focus-mode-active' : ''}`}
       data-theme={theme}
     >
-      {/* Landing Header or Lesson Focus Header (hidden inside Editorial Workspace) */}
-      {(view === 'landing' || isSession) && (
+      {/* Translucent blur + thin #6366F1 loading veil between / and /app */}
+      {routePhase !== 'idle' && (
+        <div className={`route-transition-veil phase-${routePhase}`} aria-hidden="true">
+          <div className="route-veil-loader">
+            <div className="route-veil-bar" />
+          </div>
+        </div>
+      )}
+
+      {/* VIEW 1: FULLSCREEN SLIDE-SCROLL LANDING PAGE (/) */}
+      {isLanding && (
+        <div className={`route-stage landing-route-stage ${routeStageClass}`}>
+          <HeaderBar
+            t={t}
+            view={view}
+            currentStep={currentStep}
+            isFocusMode={isFocusMode}
+            onToggleFocus={() => setIsFocusMode(true)}
+            theme={theme}
+            onToggleTheme={() => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'))}
+            uiLang={langPrefs.uiLang}
+            onChangeUiLang={handleChangeUiLang}
+            sessionStartTime={sessionStartTime}
+            elapsed={elapsed}
+            session={session}
+            step1CorrectCount={step1CorrectCount}
+            recallScore={recallScore}
+            onOpenWorkspace={navigateToWorkspace}
+            onResetLandingSlide={() => handleChangeLandingSlide(0)}
+            onRequestExit={handleRequestExit}
+          />
+          <main className="landing-workspace">
+            <LandingView
+              t={t}
+              uiLang={langPrefs.uiLang}
+              targetLang={langPrefs.targetLang}
+              activeSlide={landingSlide}
+              onChangeSlide={handleChangeLandingSlide}
+              onOpenWorkspace={navigateToWorkspace}
+              onStartOfflinePack={handleStartOfflinePack}
+            />
+          </main>
+        </div>
+      )}
+
+      {/* VIEW 2: EDITORIAL LEXIS WORKSPACE (/app) */}
+      {view === 'workspace' && (
+        <div className={`route-stage workspace-route-stage ${routeStageClass}`}>
+          <WorkspaceView
+            t={t}
+            uiLang={langPrefs.uiLang}
+            targetLang={langPrefs.targetLang}
+            theme={theme}
+            onToggleTheme={() => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'))}
+            onChangeUiLang={handleChangeUiLang}
+            onChangeTargetLang={handleChangeTargetLang}
+            activeWsTab={activeWsTab}
+            onChangeWsTab={setActiveWsTab}
+            history={history}
+            vocabStats={vocabStats}
+            profile={profile}
+            onChangeProfile={setProfile}
+            hasAnyApiKey={hasAnyApiKey}
+            hasBrowserKey={hasBrowserKey}
+            serverKeyConfigured={serverConfig.serverKeyConfigured}
+            llmConfig={llmConfig}
+            freeRemaining={freeRemaining}
+            isKeyBannerHidden={isKeyBannerHidden}
+            onDismissKeyBanner={handleDismissKeyBanner}
+            pendingResume={pendingResume}
+            onResumeSession={handleResumeSession}
+            onDismissResume={handleDismissResume}
+            onNavigateLanding={navigateToLanding}
+            onOpenNewSession={() => {
+              setError(null)
+              setErrorCode('')
+              setValidationIssues([])
+              setSelectedPackId(null)
+              setIsNewSessionOpen(true)
+            }}
+            onOpenApiDrawer={() => setIsApiDrawerOpen(true)}
+            onOpenSessionDrawer={(item) => {
+              setSelectedSessionItem(item)
+              setIsSessionDrawerOpen(true)
+            }}
+            onResumeHistorySession={handleResumeHistorySession}
+            onDeleteSession={handleDeleteHistorySession}
+            onStartOfflinePack={handleStartOfflinePack}
+            onPracticeWeakWords={handlePracticeWords}
+            onStartWithWords={handlePracticeWords}
+            onImportBackup={handleImportBackup}
+            onResetAllData={handleResetAllData}
+            isAnyOverlayOpen={isAnyOverlayOpen}
+          />
+        </div>
+      )}
+
+      {/* Active Session Header (only during lessons) */}
+      {isSession && (
         <HeaderBar
           t={t}
           view={view}
@@ -1149,57 +1622,6 @@ export default function App() {
         </button>
       )}
 
-      {/* VIEW 1: LANDING PAGE (/) */}
-      {view === 'landing' && (
-        <main className="landing-workspace">
-          <LandingView
-            t={t}
-            targetLang={langPrefs.targetLang}
-            onOpenWorkspace={navigateToWorkspace}
-            onStartOfflinePack={handleStartOfflinePack}
-          />
-        </main>
-      )}
-
-      {/* VIEW 2: EDITORIAL LEXIS WORKSPACE (/app) */}
-      {view === 'workspace' && (
-        <WorkspaceView
-          t={t}
-          uiLang={langPrefs.uiLang}
-          targetLang={langPrefs.targetLang}
-          theme={theme}
-          onToggleTheme={() => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'))}
-          onChangeUiLang={handleChangeUiLang}
-          onChangeTargetLang={handleChangeTargetLang}
-          activeWsTab={activeWsTab}
-          onChangeWsTab={setActiveWsTab}
-          history={history}
-          vocabStats={vocabStats}
-          profile={profile}
-          onChangeProfile={setProfile}
-          hasAnyApiKey={hasAnyApiKey}
-          hasBrowserKey={hasBrowserKey}
-          serverKeyConfigured={serverConfig.serverKeyConfigured}
-          pendingResume={pendingResume}
-          onResumeSession={handleResumeSession}
-          onDismissResume={handleDismissResume}
-          onNavigateLanding={navigateToLanding}
-          onOpenNewSession={() => {
-            setError(null)
-            setValidationIssues([])
-            setIsNewSessionOpen(true)
-          }}
-          onOpenApiDrawer={() => setIsApiDrawerOpen(true)}
-          onOpenSessionDrawer={(item) => setSelectedSessionItem(item)}
-          onStartOfflinePack={handleStartOfflinePack}
-          onPracticeWeakWords={handlePracticeWords}
-          onStartWithWords={handlePracticeWords}
-          onImportBackup={handleImportBackup}
-          onResetAllData={handleResetAllData}
-          isAnyOverlayOpen={isAnyOverlayOpen}
-        />
-      )}
-
       {/* VIEW 3: ACTIVE LESSON WORKSPACE (STEP 1-3 & RESULTS with blurFadeIn transition) */}
       {isSession && (
         <main className="app-workspace">
@@ -1208,6 +1630,7 @@ export default function App() {
               <Step1Scan
                 t={t}
                 session={session}
+                definitions={orderedDefinitions}
                 userMatches={userMatches}
                 passageFontSize={passageFontSize}
                 onChangeFontSize={setPassageFontSize}
@@ -1236,6 +1659,7 @@ export default function App() {
               <Step3Recall
                 t={t}
                 session={session}
+                questions={orderedRecallQuestions}
                 recallAnswers={recallAnswers}
                 onRecallChange={handleRecallChange}
                 onRecallKeyDown={handleStep3KeyDown}
@@ -1253,10 +1677,11 @@ export default function App() {
                 elapsed={elapsed}
                 onRestart={handleExitToWorkspace}
                 onRetryRecall={() => {
+                  setSessionMeta(prev => ({ ...prev, preserveCompleted: true }))
                   setRecallAnswers({})
                   setSessionStartTime(Date.now())
                   setElapsed(0)
-                  setCurrentStep('STEP_3')
+                  enterStep3(session.recallQuestions)
                 }}
                 onPracticeMissed={handlePracticeWords}
                 restartBtnRef={restartBtnRef}
@@ -1273,8 +1698,8 @@ export default function App() {
             <span className="palette-label">{t.step1PaletteLabel}</span>
           </div>
           <div className="palette-nums">
-            {session.definitions.map((def, idx) => {
-              const isSolved = isMatch(userMatches[def.id] || '', def.acceptableVariants || def.targetWord)
+            {orderedDefinitions.map((def, idx) => {
+              const isSolved = isStep1AnswerMatch(userMatches[def.id] || '', def)
               const isActive = focusedDefIdx === idx
               return (
                 <button
@@ -1303,7 +1728,7 @@ export default function App() {
               </button>
             ) : (
               <button ref={step1ContinueRef} type="button" className="btn-ghost palette-continue" disabled>
-                <span>{step1CorrectCount} / {session.definitions.length}</span>
+                <span>{step1CorrectCount} / {orderedDefinitions.length}</span>
               </button>
             )}
           </div>
@@ -1327,20 +1752,25 @@ export default function App() {
           </div>
 
           <div className="footer-center">
-            {STEPS.filter(s => s.id !== 'INPUT').map((step, idx, arr) => {
-              const stepIdx = STEPS.findIndex(s => s.id === step.id)
-              const isActive = currentStep === step.id
-              const isDone = currentStepIdx > stepIdx
-              return (
-                <div key={step.id} className="progress-step">
-                  <div className="progress-step-inner">
-                    <div className={`progress-dot ${isActive ? 'active' : isDone ? 'done' : ''}`} />
-                    <span className={`progress-label ${isActive ? 'active' : ''}`}>{t.stepLabels[step.id]}</span>
+            <div className="footer-step-chain">
+              {STEPS.filter(s => s.id !== 'INPUT').map((step, idx, arr) => {
+                const stepIdx = STEPS.findIndex(s => s.id === step.id)
+                const isActive = currentStep === step.id
+                const isDone = currentStepIdx > stepIdx
+                return (
+                  <div key={step.id} className="progress-step">
+                    <div className="progress-step-inner">
+                      <div className={`progress-dot ${isActive ? 'active' : isDone ? 'done' : ''}`} />
+                      <span className={`progress-label ${isActive ? 'active' : ''}`}>{t.stepLabels[step.id]}</span>
+                    </div>
+                    {idx < arr.length - 1 && <div className="progress-line" />}
                   </div>
-                  {idx < arr.length - 1 && <div className="progress-line" />}
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
+            <span className="footer-step-mobile">
+              {t.mobileStepCounter(Math.min(3, Math.max(1, currentStepIdx)), 3)}
+            </span>
           </div>
 
           <div className="footer-right">
@@ -1349,7 +1779,7 @@ export default function App() {
                 ref={step2LockRef}
                 type="button"
                 className="btn-lock"
-                onClick={() => setCurrentStep('STEP_3')}
+                onClick={() => enterStep3(session?.recallQuestions)}
               >
                 <span>{t.step2LockBtn}</span>
                 <kbd className="kbd-badge cta">↵</kbd>
@@ -1375,6 +1805,7 @@ export default function App() {
       <NewSessionDrawer
         t={t}
         isOpen={isNewSessionOpen}
+        isApiDrawerOpen={isApiDrawerOpen}
         onClose={() => setIsNewSessionOpen(false)}
         uiLang={langPrefs.uiLang}
         targetLang={langPrefs.targetLang}
@@ -1389,15 +1820,20 @@ export default function App() {
           setInputText(val)
           setValidationIssues([])
           setError(null)
+          setErrorCode('')
         }}
         wordsList={wordsList}
         hasInvalidChars={hasInvalidChars}
         validationIssues={validationIssues}
         onRemoveInvalidWords={handleRemoveInvalidWords}
         error={error}
+        errorCode={errorCode}
         onStartCustom={handleStartCustom}
-        hasAnyApiKey={hasAnyApiKey}
         hasBrowserKey={hasBrowserKey}
+        llmConfig={llmConfig}
+        freeRemaining={freeRemaining}
+        isKeyBannerHidden={isKeyBannerHidden}
+        onDismissKeyBanner={handleDismissKeyBanner}
         onOpenApiDrawer={() => setIsApiDrawerOpen(true)}
         textareaRef={textareaRef}
       />
@@ -1407,8 +1843,9 @@ export default function App() {
         t={t}
         uiLang={langPrefs.uiLang}
         targetLang={langPrefs.targetLang}
+        isOpen={isSessionDrawerOpen}
         sessionItem={selectedSessionItem}
-        onClose={() => setSelectedSessionItem(null)}
+        onClose={() => setIsSessionDrawerOpen(false)}
         onReviewSession={handleReviewFromHistory}
         onRetryRecall={handleRetryRecallFromHistory}
         onPracticeMissed={handlePracticeWords}
@@ -1417,14 +1854,11 @@ export default function App() {
 
       {/* TopDrawer 3: API Key Settings & Verification (BYOK) */}
       <ApiKeyDrawer
-        key={`${isApiDrawerOpen}-${llmConfig.provider}-${llmConfig.apiKey}-${llmConfig.model}`}
         t={t}
-        uiLang={langPrefs.uiLang}
         isOpen={isApiDrawerOpen}
         onClose={() => setIsApiDrawerOpen(false)}
         llmConfig={llmConfig}
         onSaveConfig={handleSaveApiConfig}
-        serverKeyConfigured={serverConfig.serverKeyConfigured}
         providers={serverConfig.providers}
         zOffset={isNewSessionOpen ? 1 : 0}
       />

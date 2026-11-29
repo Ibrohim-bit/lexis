@@ -4,7 +4,14 @@
  * Text normalization, word-cleaning, and matching utilities.
  */
 
-import { cleanWordToken } from '../../shared/elsPrompts.js'
+import {
+  buildTargetPattern,
+  buildTargetRegex,
+  cleanWordToken,
+  matchesTargetPhrase,
+} from '../../shared/elsPrompts.js'
+
+export { buildTargetPattern, buildTargetRegex, matchesTargetPhrase }
 
 export function normalizeText(str) {
   if (typeof str !== 'string') return ''
@@ -30,38 +37,52 @@ export function isMatch(input, targetOrVariants) {
   return normalizeText(targetOrVariants) === normInput
 }
 
+export function isStep1AnswerMatch(input, def) {
+  if (!def) return false
+  const variants = def.acceptableVariants || [def.targetWord]
+  if (isMatch(input, variants)) return true
+  const normInput = normalizeText(input)
+  if (!normInput) return false
+  return matchesTargetPhrase(normInput, variants)
+}
+
 export function createCombinedWordsRegex(words) {
   if (!Array.isArray(words) || words.length === 0) return null
 
-  const sorted = [...words]
-    .map(w => (typeof w === 'string' ? w.trim() : ''))
-    .filter(Boolean)
-    .sort((a, b) => b.length - a.length)
+  const sorted = [...new Set(
+    words
+      .map(w => (typeof w === 'string' ? w.trim() : ''))
+      .filter(Boolean)
+  )].sort((a, b) => b.length - a.length)
 
   if (sorted.length === 0) return null
 
-  const pattern = sorted
-    .map(w =>
-      w
-        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        .replace(/['‘’‚‛′`´]/g, "['‘’‚‛′`´]")
-        .replace(/[-—–‒―−]/g, '[-—–‒―−]')
-        .replace(/\s+/g, '\\s+')
-    )
-    .join('|')
+  const patterns = sorted.map(buildTargetPattern).filter(Boolean)
+  if (patterns.length === 0) return null
 
-  return new RegExp(`(?<![\\p{L}\\p{N}])(${pattern})(?![\\p{L}\\p{N}])`, 'gui')
+  return new RegExp(`\\b(${patterns.join('|')})\\b`, 'gi')
 }
 
 export function createWordRegex(word) {
-  const escaped = word
-    .trim()
-    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    .replace(/['‘’‚‛′`´]/g, "['‘’‚‛′`´]")
-    .replace(/[-—–‒―−]/g, '[-—–‒―−]')
-    .replace(/\s+/g, '\\s+')
+  return buildTargetRegex(word, 'gi')
+}
 
-  return new RegExp(`(?<![\\p{L}\\p{N}])(${escaped})(?![\\p{L}\\p{N}])`, 'gui')
+/**
+ * Splits a passage into alternating plain & highlighted segments using
+ * morphological phrase matching (`buildTargetRegex` / `createCombinedWordsRegex`).
+ */
+export function getHighlightedTextSegments(text, words) {
+  if (!text) return []
+  const regex = createCombinedWordsRegex(words)
+  if (!regex) return [{ text, highlighted: false }]
+
+  const parts = String(text).split(regex)
+  return parts
+    .filter(part => part !== '')
+    .map(part => ({
+      text: part,
+      highlighted: matchesTargetPhrase(part, words),
+    }))
 }
 
 /**

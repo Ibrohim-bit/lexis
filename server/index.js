@@ -28,10 +28,12 @@ app.use(express.json({ limit: '256kb' }))
 app.get('/api/config', (_req, res) => {
   res.json({
     serverKeyConfigured: hasServerKey(),
-    providers: Object.values(PROVIDERS).map(({ id, label, defaultModel }) => ({
+    providers: Object.values(PROVIDERS).map(({ id, label, baseUrl, defaultModel, models }) => ({
       id,
       label,
+      baseUrl,
       defaultModel,
+      ...(models ? { models } : {}),
     })),
   })
 })

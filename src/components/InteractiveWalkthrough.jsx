@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-const STAGE_DURATION_MS = 3800
+const STAGE_DURATION_MS = 5800
 const TICK_MS = 50
 
 const INPUT_WORDS = [
@@ -9,13 +9,14 @@ const INPUT_WORDS = [
   { word: 'viable', level: 'C1' },
 ]
 
-export function InteractiveWalkthrough({ t, targetLang }) {
+export function InteractiveWalkthrough({ t, targetLang, isActive = true }) {
   const [stageIdx, setStageIdx] = useState(0)
   const [elapsedMs, setElapsedMs] = useState(0)
   const [isPlaying, setIsPlaying] = useState(true)
+  const speakTimerRef = useRef(null)
 
   useEffect(() => {
-    if (!isPlaying) return undefined
+    if (!isPlaying || !isActive) return undefined
     const timer = setInterval(() => {
       setElapsedMs(prev => {
         if (prev + TICK_MS >= STAGE_DURATION_MS) {
@@ -26,7 +27,11 @@ export function InteractiveWalkthrough({ t, targetLang }) {
       })
     }, TICK_MS)
     return () => clearInterval(timer)
-  }, [isPlaying])
+  }, [isPlaying, isActive])
+
+  useEffect(() => {
+    return () => clearTimeout(speakTimerRef.current)
+  }, [])
 
   const progress = isPlaying ? Math.min(1, elapsedMs / STAGE_DURATION_MS) : 1
 
@@ -38,38 +43,46 @@ export function InteractiveWalkthrough({ t, targetLang }) {
   const speakPreview = (text) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
     try {
+      clearTimeout(speakTimerRef.current)
       window.speechSynthesis.cancel()
-      const utter = new SpeechSynthesisUtterance(text)
-      utter.lang = 'en-GB'
-      utter.rate = 0.95
-      window.speechSynthesis.speak(utter)
+      speakTimerRef.current = setTimeout(() => {
+        try {
+          const utter = new SpeechSynthesisUtterance(text)
+          utter.lang = 'en-GB'
+          utter.rate = 0.95
+          window.speechSynthesis.resume()
+          window.speechSynthesis.speak(utter)
+        } catch {
+          // ignore speech errors
+        }
+      }, 45)
     } catch {
       // ignore speech errors
     }
   }
 
-  // Stage 1 typewriter calculations
+  // Stage 1 typewriter calculations (slower pace for 5.8s stage)
   const totalChars = 8 + 4 + 6
-  const typedCount = Math.floor(Math.min(1, progress * 1.35) * totalChars)
+  const typedCount = Math.floor(Math.min(1, progress * 1.55) * totalChars)
   const line1Text = 'mitigate'.slice(0, Math.min(8, typedCount))
   const line2Text = typedCount > 8 ? 'curb'.slice(0, Math.min(4, typedCount - 8)) : ''
   const line3Text = typedCount > 12 ? 'viable'.slice(0, Math.min(6, typedCount - 12)) : ''
 
   // Stage 2 sequential detection
-  const foundCurb = progress >= 0.22
-  const foundMitigate = progress >= 0.48
-  const foundViable = progress >= 0.74
+  const foundCurb = progress >= 0.18
+  const foundMitigate = progress >= 0.40
+  const foundViable = progress >= 0.62
   const foundCount = (foundCurb ? 1 : 0) + (foundMitigate ? 1 : 0) + (foundViable ? 1 : 0)
 
   // Stage 3 audio pulse / active prep highlight
-  const stage3PrepActive = progress >= 0.35
+  const stage3PrepActive = progress >= 0.28
 
   // Stage 4 recall typing + retention card
   const recallTarget = 'mitigate'
-  const recallTypedLen = Math.floor(Math.min(1, progress * 1.65) * recallTarget.length)
+  const recallTypedLen = Math.floor(Math.min(1, progress * 1.75) * recallTarget.length)
   const recallTyped = recallTarget.slice(0, recallTypedLen)
   const recallSolved = recallTypedLen >= recallTarget.length
-  const showResultsBanner = progress >= 0.65
+  const showResultsBanner = progress >= 0.58
 
   return (
     <div className="walkthrough-frame" role="region" aria-label={t.walkEyebrow}>
@@ -118,7 +131,7 @@ export function InteractiveWalkthrough({ t, targetLang }) {
         />
       </div>
 
-      {/* Animated stage body */}
+      {/* Fixed-height animated stage body */}
       <div className="walkthrough-viewport">
         {stageIdx === 0 && (
           <div key="stage-input" className="walk-stage walk-stage-enter">
@@ -214,7 +227,7 @@ export function InteractiveWalkthrough({ t, targetLang }) {
                     onClick={() => speakPreview('mitigate adverse impacts')}
                     aria-label="Listen collocation"
                   >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                       <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                       <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
@@ -266,7 +279,7 @@ export function InteractiveWalkthrough({ t, targetLang }) {
 
             <div className={`walk-results-strip ${showResultsBanner ? 'visible' : ''}`}>
               <div className="walk-results-left">
-                <svg width="26" height="26" viewBox="0 0 36 36" className="walk-ring-svg" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 36 36" className="walk-ring-svg" aria-hidden="true">
                   <circle cx="18" cy="18" r="14" className="ring-track" strokeWidth="3" fill="none" />
                   <circle
                     cx="18"

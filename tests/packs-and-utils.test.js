@@ -10,15 +10,21 @@ import {
   hasInvalidTokens,
   isMatch,
   createWordRegex,
+  getHighlightedTextSegments,
 } from '../src/utils/normalize.js'
 import { adaptLesson, derivePreposition } from '../src/utils/sessionAdapter.js'
 import { buildWordBankFromPacks, normalizeAndSortPacks } from '../src/data/packUtils.js'
 import { encodeLessonToHash, decodeLessonFromHash } from '../src/utils/shareUrl.js'
 import { buildAnkiTsv, buildLessonMarkdown } from '../src/utils/exportLesson.js'
+import { fisherYatesShuffle } from '../src/utils/shuffle.js'
 import { TARGET_LANGUAGES } from '../src/i18n/translations.js'
 import {
-  parseJsonResponse,
+  buildTargetRegex,
+  detectProviderFromKey,
+  findMissingWords,
   fixPassagePlaceholders,
+  getModelAttemptList,
+  parseJsonResponse,
   runGenerateWithChat,
 } from '../shared/elsPrompts.js'
 
@@ -204,4 +210,55 @@ test('shared ELS prompt helpers parse JSON, fix $N placeholders, and retry omitt
   assert.equal(calls, 2)
   assert.ok(res.step1_passage.includes('viable'))
   assert.equal(res.warnings, undefined)
+})
+
+test('fisherYatesShuffle returns a non-mutating permutation of all input items', () => {
+  const original = ['rec-1', 'rec-2', 'rec-3', 'rec-4', 'rec-5', 'rec-6']
+  const snapshot = [...original]
+  const shuffled = fisherYatesShuffle(original)
+
+  assert.deepEqual(original, snapshot, 'Input array must not be mutated')
+  assert.equal(shuffled.length, original.length)
+  assert.deepEqual([...shuffled].sort(), [...original].sort())
+})
+
+test('buildTargetRegex, findMissingWords, and highlighter match inflected phrasal verbs', () => {
+  const passage =
+    'Clean energy contributes to resilience, teams adapted to changes, citizens are looking forward to stability, and researchers found out why droughts tried every system and stopped growth.'
+
+  const missing = findMissingWords(passage, [
+    'contribute to',
+    'adapt to',
+    'look forward to',
+    'find out',
+    'try',
+    'stop',
+  ])
+  assert.deepEqual(missing, [])
+
+  const regex = buildTargetRegex('contribute to', 'gi')
+  assert.ok(regex)
+  assert.equal(passage.match(regex)?.[0], 'contributes to')
+
+  const segments = getHighlightedTextSegments(passage, ['contribute to', 'look forward to'])
+  const highlightedTexts = segments.filter(s => s.highlighted).map(s => s.text)
+  assert.deepEqual(highlightedTexts, ['contributes to', 'looking forward to'])
+})
+
+test('detectProviderFromKey and getModelAttemptList resolve providers and Groq fallback chain', () => {
+  assert.equal(detectProviderFromKey('gsk_abc123')?.id, 'groq')
+  assert.equal(detectProviderFromKey('gsk_abc123')?.defaultModel, 'openai/gpt-oss-120b')
+  assert.equal(detectProviderFromKey('sk-or-v1-abc')?.id, 'openrouter')
+  assert.equal(detectProviderFromKey('sk-or-v1-abc')?.defaultModel, 'openrouter/free')
+  assert.equal(detectProviderFromKey('AIzaSyTestKey')?.id, 'gemini')
+  assert.equal(detectProviderFromKey('AIzaSyTestKey')?.defaultModel, 'gemini-2.5-flash')
+  assert.equal(detectProviderFromKey('sk-proj-xyz')?.id, 'openai')
+  assert.equal(detectProviderFromKey('sk-proj-xyz')?.defaultModel, 'gpt-4o-mini')
+
+  assert.deepEqual(getModelAttemptList('groq', ''), [
+    'openai/gpt-oss-120b',
+    'openai/gpt-oss-20b',
+    'qwen/qwen3.8-27b',
+  ])
+  assert.deepEqual(getModelAttemptList('gemini', ''), ['gemini-2.5-flash'])
 })

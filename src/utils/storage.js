@@ -12,6 +12,7 @@ const KEYS = {
   history: 'lexis-history-v1',
   activeSession: 'lexis-active-v1',
   profile: 'lexis-profile-v1',
+  hideKeyBanner: 'lexis_hide_key_banner',
 }
 
 const MAX_HISTORY_ITEMS = 50
@@ -68,6 +69,7 @@ export function loadLlmConfig() {
     provider: saved?.provider || 'groq',
     apiKey: saved?.apiKey || '',
     model: saved?.model || '',
+    baseUrl: saved?.baseUrl || '',
   }
 }
 
@@ -137,12 +139,33 @@ export function clearActiveSession() {
   }
 }
 
+export function loadHideKeyBanner() {
+  try {
+    return localStorage.getItem(KEYS.hideKeyBanner) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function saveHideKeyBanner(hidden) {
+  try {
+    if (hidden) {
+      localStorage.setItem(KEYS.hideKeyBanner, '1')
+    } else {
+      localStorage.removeItem(KEYS.hideKeyBanner)
+    }
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
 export function resetAllLocalData() {
   try {
     localStorage.removeItem(KEYS.history)
     localStorage.removeItem(KEYS.activeSession)
     localStorage.removeItem(KEYS.profile)
     localStorage.removeItem(KEYS.llm)
+    localStorage.removeItem(KEYS.hideKeyBanner)
   } catch {
     // ignore
   }

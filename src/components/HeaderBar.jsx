@@ -38,6 +38,7 @@ export function HeaderBar({
   step1CorrectCount,
   recallScore,
   onOpenWorkspace,
+  onResetLandingSlide,
   onRequestExit,
 }) {
   const isLanding = view === 'landing'
@@ -48,24 +49,35 @@ export function HeaderBar({
       className={`app-header-bar ${isLanding ? 'header-sticky' : ''} ${isFocusMode && !isLanding ? 'header-hidden' : ''}`}
     >
       <div className="header-left">
-        <button
-          type="button"
-          className="brand-badge-box"
-          onClick={isLanding ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : onRequestExit}
-          title={t.brandName}
-        >
-          <LogoMark size={28} />
-          <div className="brand-title-wrap">
+        {isLanding ? (
+          <div
+            className="brand-badge-box landing-brand-static"
+            onClick={() => onResetLandingSlide?.()}
+          >
+            <LogoMark size={30} />
             <span className="brand-title">{t.brandName}</span>
-            <span className="brand-sub">{t.brandSub}</span>
           </div>
-        </button>
+        ) : (
+          <button
+            type="button"
+            className="brand-badge-box"
+            onClick={onRequestExit}
+            title={t.brandName}
+          >
+            <LogoMark size={30} />
+            <div className="brand-title-wrap">
+              <span className="brand-title">{t.brandName}</span>
+              <span className="brand-sub">{t.brandSub}</span>
+            </div>
+          </button>
+        )}
 
         {!isLanding && (
           <>
             <div className="header-divider-v" />
             <div className="header-step-info">
-              <span className="header-step-tag">{t.stepTags[currentStep] || ''}</span>
+              <span className="header-step-tag header-step-tag-desktop">{t.stepTags[currentStep] || ''}</span>
+              <span className="header-step-tag header-step-tag-mobile">{t.stepLabels[currentStep] || ''}</span>
             </div>
           </>
         )}
@@ -81,24 +93,25 @@ export function HeaderBar({
         {!isLanding && currentStep === 'STEP_1' && session && (
           <div className="header-score-pill">
             <span className="score-current">{step1CorrectCount}</span>
-            <span className="score-sep"> / </span>
-            <span className="score-total">{session.definitions.length} {t.step1Solved}</span>
+            <span className="score-sep">/</span>
+            <span className="score-total">{session.definitions.length}</span>
+            <span className="score-label-word"> {t.step1Solved}</span>
           </div>
         )}
 
         {!isLanding && currentStep === 'STEP_2' && session && (
           <div className="header-score-pill">
             <span className="score-current">{session.collocations.length}</span>
-            <span className="score-sep"> </span>
-            <span className="score-total">{t.stepLabels.STEP_2}</span>
+            <span className="score-label-word"> {t.stepLabels.STEP_2}</span>
           </div>
         )}
 
         {!isLanding && currentStep === 'STEP_3' && session && (
           <div className="header-score-pill">
             <span className="score-current">{recallScore}</span>
-            <span className="score-sep"> / </span>
-            <span className="score-total">{session.recallQuestions.length} {t.step3Recalled}</span>
+            <span className="score-sep">/</span>
+            <span className="score-total">{session.recallQuestions.length}</span>
+            <span className="score-label-word"> {t.step3Recalled}</span>
           </div>
         )}
 
@@ -167,7 +180,7 @@ export function HeaderBar({
 
             <button
               type="button"
-              className="btn-header-control"
+              className="btn-header-control header-focus-btn"
               onClick={onToggleFocus}
               title={`${t.navFocus} (F)`}
             >

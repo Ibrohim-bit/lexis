@@ -1,6 +1,6 @@
 # Lexis — ELS Contextual Vocabulary Trainer
 
-[![CI](https://github.com/ibrok/lexis/actions/workflows/ci.yml/badge.svg)](https://github.com/Ibrohim-bit/lexis/actions/workflows/ci.yml)
+[![CI](https://github.com/Ibrohim-bit/lexis/actions/workflows/ci.yml/badge.svg)](https://github.com/Ibrohim-bit/lexis/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-indigo.svg)](LICENSE)
 
 Open-source English vocabulary trainer inspired by the **English Through Reading (ELS)** methodology. Instead of memorizing isolated flashcards, you read words inside a cohesive passage, lock in dependent prepositions and collocations, and test memory in blind active recall.
@@ -9,29 +9,32 @@ Open-source English vocabulary trainer inspired by the **English Through Reading
 
 ## Architecture & Deployment Modes
 
-Lexis separates the public **Landing Showcase (`/`)** from the sidebarless **Editorial Workspace (`/app`)** and focus-locked **ELS Trainer**, working seamlessly both **fully serverless (static Vercel / GitHub Pages)** and **self-hosted with Express**:
+Lexis separates the public **Landing Showcase (`/`)** from the sidebarless **Editorial Workspace (`/app`)** and focus-locked **ELS Trainer**, running in a **Hybrid AI Architecture** seamlessly on **Vercel Serverless** or **self-hosted Express**:
 
-- **Static / Vercel BYOK Mode (Zero Backend Required)**:
-  - `vercel.json` configures SPA fallback routing to `/index.html` for `/`, `/app`, `?words=`, and `#lesson=` links.
-  - When `/api/*` endpoints are unavailable (404 / 405 / static rewrite / network error), `src/api/client.js` automatically falls back to direct browser `fetch` calls against OpenAI-compatible APIs (Groq by default: `qwen/qwen3.8-27b`) using your browser-stored **BYOK** key (`localStorage`) and shared ELS prompts (`shared/elsPrompts.js`).
-  - **Offline CEFR Packs** work immediately without any API key.
-- **Self-Hosted Express Mode (`server/index.js`)**:
-  - Serves `/api/config`, `/api/validate`, `/api/generate`, and built `dist/` static files.
-  - Supports server-side `.env` keys (`GROQ_API_KEY`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`) as well as per-request BYOK headers.
+- **Hybrid AI Mode (Built-in Free AI + Unlimited BYOK)**:
+  - **Built-in Free AI (Guest Mode)**: Without any user API key, requests route to `/api/generate` (`api/generate.js` Vercel Serverless Function or local Express). Server-side keys (`GROQ_API_KEY` or `OPENROUTER_API_KEY`) run a 5/day IP rate limit (`X-Free-Remaining`) and automatically fall back between `openai/gpt-oss-120b` → `openai/gpt-oss-20b` (`reasoning_effort: 'low'`).
+  - **Unlimited Direct Browser BYOK**: Paste any personal key (`gsk_` for Groq, `sk-or-` for OpenRouter, `AIza` for Google Gemini, `sk-` for OpenAI). Provider and default model are auto-detected by key prefix, verified via `GET /models`, and requests execute straight from the browser (`localStorage`) with automatic Groq 429 fallback across `["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]`.
+  - **Offline CEFR Packs** work immediately without any API key or network call.
+- **Routing (`vercel.json` + Express)**:
+  - `vercel.json` excludes `/api/*` from SPA rewrites so `/api/generate` hits the serverless endpoint while `/`, `/app`, `?words=`, and `#lesson=` route to `/index.html`.
+  - Self-hosted Express (`server/index.js`) serves `/api/config`, `/api/validate`, `/api/generate`, and built `dist/` static files.
 
 ---
 
 ## Key Features
 
 - **Editorial Workspace (`/app`)**:
-  - **Sessions**: Numbered session index (`001`, `002`...) with duration, retention rings, instant search (`Ctrl+F`), status filters (`All`, `To Review`, `Mastered`), and quick actions (`Study Chunks`, `Retry Blind Recall`, `Export Anki (.tsv)`, `Copy Markdown`, `Share Link`).
+  - **Sticky Navigation, Mobile Bottom Dock & Dismissible Key Banner**: Translucent blurred sticky topbar (`Sessions`, `Library`, `Vocabulary`, `Profile`), dismissible active personal key status banner (`lexis_hide_key_banner`), paired `TopDrawer` (height-aware when `BottomDrawer` is active: `calc(100dvh - 104px)` on mobile) + compact single-row `BottomDrawer` session launcher, and a **floating bottom navigation dock** with horizontally scrollable filters on mobile (`< 768px`).
+  - **Sessions**: Numbered session index (`001`, `002`...) with duration, retention rings, **In Progress** step badges (click to resume directly at your saved step), one-click row deletion with confirmation, instant search (`Ctrl+F`), status filters (`All`, `In Progress`, `To Review`, `Mastered`), and quick actions (`Study Chunks`, `Retry Blind Recall`, `Export Anki (.tsv)`, `Copy Markdown`, `Share Link`).
   - **Library (`src/data/packs/*.json`)**: 4 curated offline packs across A1–C2 (`Mixed A2–C2`, `A1–A2 Foundation`, `B1–B2 Academic Bridge`, `C1–C2 IELTS Band 8+`) plus an interactive 30-word CEFR bank.
   - **Vocabulary**: Unified glossary tracking mastered vs weak words, miss counters, Web Speech pronunciation, and one-click `Practice Weak Words`.
   - **Stats & JSON Backup**: Streak tracker, mastery metrics, and JSON history import/export.
 - **3-Step ELS Workflow**:
-  1. **Contextual Scanning (Split View)**: Cohesive passage on the left, chronological definitions on the right, Detective Mode highlights solved words only after you enter them.
+  1. **Contextual Scanning (Split View & Mobile Thumb-Zone Reader)**: Cohesive passage on the left and Fisher-Yates shuffled definitions on the right on desktop (`>= 768px`), or a full-width passage above a pinned **thumb-zone active question card** (`← 01 / 10 →` + `All questions`) on mobile (`< 768px`); Detective Mode uses morphological phrase matching (`buildTargetRegex`, matching inflections such as `contributes to`, `contributed to`, `looking forward to`, `found out`) so phrasal and prepositional verbs highlight cleanly without false skip warnings.
   2. **Dependent Prepositions & Chunks**: Collocation cards with translations in **EN, RU, UK, ES, DE, TR**, interactive preposition drill (`Space`), and Web Speech API pronunciation.
-  3. **Blind Active Recall**: Previous steps lock away while you reconstruct exact words inside fresh sentences.
+  3. **Blind Active Recall**: Previous steps lock away while you reconstruct exact words inside shuffled fresh sentences, with toggleable contextual passage highlights on the Results screen.
+- **Fullscreen Slide-Scroll Landing (`/`)**:
+  - 3 viewport-locked sections with smooth wheel/swipe/keyboard navigation, animated walkthrough preview, and an interactive Privacy & Portability Slide 3 (`BYOK`, `Offline CEFR A1–C2`, `Portable Artifacts`) with smart auto-advance timer.
 - **Serverless Lesson Sharing & URL Params**:
   - **Share Link (`#lesson=...`)**: Compresses any completed or saved lesson using native `CompressionStream('deflate-raw')` + base64url into a standalone URL — recipients open and play Step 1–3 with no database or API key required.
   - **Quick Word Pre-fill (`?words=word1,word2,word3`)**: Opens directly in `/app` New Session mode with those words pre-loaded.
@@ -67,7 +70,8 @@ Or skip `.env` completely and paste your key directly in the browser **API Key**
 
 ### Deploy to Vercel
 1. Import this repository in Vercel (Framework Preset: **Vite**, Build Command: `pnpm run build`, Output Directory: `dist`).
-2. `vercel.json` is already configured for SPA routing — `/`, `/app`, offline packs, `#lesson=` shared links, `?words=` links, and BYOK custom AI lessons work immediately with zero environment variables required.
+2. `vercel.json` routes `/api/*` to Vercel Serverless Functions (`api/generate.js`) and all other paths to `/index.html`.
+3. Add `GROQ_API_KEY` (or `OPENROUTER_API_KEY`) in Vercel Environment Variables to enable **Built-in Free AI (5/day guest quota)**; offline packs and browser BYOK (`gsk_`, `sk-or-`, `AIza`, `sk-`) also work immediately with zero server configuration.
 
 ---
 

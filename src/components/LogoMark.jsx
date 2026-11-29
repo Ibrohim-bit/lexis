@@ -1,5 +1,5 @@
 /**
- * Geometric open-page & reading lens brand mark for Lexis.
+ * Static geometric open-page & reading lens brand mark for Lexis.
  */
 export function LogoMark({ size = 28 }) {
   return (
@@ -10,6 +10,7 @@ export function LogoMark({ size = 28 }) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className="brand-logo-svg"
+      style={{ transition: 'none', transform: 'none' }}
       aria-hidden="true"
     >
       <rect width="36" height="36" rx="6" className="logo-bg" />
